@@ -11,6 +11,8 @@ from backend.modules.identity.contracts import IdentityNormalizer
 from backend.modules.identity.router import IdentityRouter
 from backend.modules.identity.service import IdentityService
 from backend.modules.providers.http_adapter import ConfigurableHttpProvider
+from backend.modules.reports.router import ReportRouter
+from backend.modules.reports.service import ReportService
 
 
 def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
@@ -21,8 +23,10 @@ def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
     provider = ConfigurableHttpProvider(config)
     normalizer = IdentityNormalizer(config)
     service = IdentityService(provider, normalizer)
+    report_service = ReportService(service)
     server = HttpServer(config.server_host, config.server_port, BASE_DIR / "frontend")
     IdentityRouter(service).register(server)
+    ReportRouter(report_service).register(server)
     return server, config
 
 

@@ -2,7 +2,7 @@
 
 Inspector y adaptador local agnóstico de proveedores para consultas DNI y RUC, escrito en Python vanilla (solo librería estándar) y HTML/CSS/JavaScript vanilla con ES Modules nativos.
 
-LUNA permite conectar cualquier API REST de consulta de identidad cambiando únicamente variables de entorno: construcción de la petición, autenticación, extracción de datos y mapeo al contrato normalizado. El frontend muestra la tabla del Contrato Normalizado LUNA y el visor del payload crudo del proveedor.
+LUNA permite conectar cualquier API REST de consulta de identidad cambiando únicamente variables de entorno: construcción de la petición, autenticación, extracción de datos y mapeo al contrato normalizado. El frontend muestra la tabla del Contrato Normalizado LUNA, el visor del payload crudo del proveedor y permite descargar fichas ejecutivas en PDF sin dependencias externas.
 
 ## Arquitectura: Monolito Modular
 
@@ -24,10 +24,15 @@ LUNA/
 │       ├── providers/
 │       │   ├── base.py                # Contrato base IdentityProvider / ProviderResponse
 │       │   └── http_adapter.py        # Transporte HTTP configurable
-│       └── identity/
-│           ├── contracts.py           # Contrato canónico LUNA y normalización
-│           ├── service.py             # Validación y orquestación de consultas
-│           └── router.py              # Endpoint /api/v1/identity/consultar
+│       ├── identity/
+│       │   ├── contracts.py           # Contrato canónico LUNA y normalización
+│       │   ├── service.py             # Validación y orquestación de consultas
+│       │   └── router.py              # Endpoint /api/v1/identity/consultar
+│       └── reports/
+│           ├── pdf_builder.py         # Motor PDF 1.4 nativo en Python puro
+│           ├── templates.py           # Transformación a ficha humana en español
+│           ├── service.py             # Orquestación consulta + PDF
+│           └── router.py              # Endpoint /api/v1/reports/pdf
 └── frontend/
     ├── index.html                     # Shell HTML
     ├── assets/css/
@@ -95,6 +100,15 @@ Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos 
    ```
 
 4. Abre <http://127.0.0.1:8000> en el navegador. La API queda en `/api/v1/identity/consultar?tipo=<dni|ruc>&numero=<digitos>` (se conserva el alias `/api/consultar`).
+
+## Reportes PDF ejecutivos
+
+El módulo `backend/modules/reports/` genera fichas PDF 1.4 ejecutivas con la librería estándar de Python (sin `pip` ni dependencias externas). Reutiliza `IdentityService.consultar()` y transforma el contrato normalizado a etiquetas humanas en español, excluyendo metadatos técnicos del proveedor.
+
+- **Endpoint:** `GET /api/v1/reports/pdf?tipo=<dni|ruc>&numero=<digitos>`
+- **Respuesta exitosa:** `application/pdf` con `Content-Disposition: attachment; filename="reporte-dni-<numero>.pdf"` o `reporte-ruc-<numero>.pdf`.
+- **Errores controlados en JSON:** `400` (parámetros inválidos), `404` (documento no encontrado) y `502` (fallo del proveedor).
+- **Interfaz:** botón `Descargar PDF` en la tarjeta de estado, habilitado solo tras una consulta exitosa. El PDF incluye encabezado con fecha de emisión, bloque destacado del titular/entidad, tabla de datos sin campos vacíos y pie de página con numeración.
 
 ## Adaptar otro proveedor
 

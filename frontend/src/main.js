@@ -1,4 +1,5 @@
 import { consultarIdentidad } from "./services/identityApi.js";
+import { descargarReportePdf } from "./services/reportApi.js";
 import { initSearchForm } from "./modules/search/searchForm.js";
 import { renderSummary } from "./modules/inspector/summaryView.js";
 import { renderContractTable } from "./modules/inspector/contractTable.js";
@@ -9,10 +10,12 @@ const providerBadge = document.getElementById("provider-badge");
 const httpBadge = document.getElementById("http-badge");
 const endpointPath = document.getElementById("endpoint-path");
 const btnCopyNorm = document.getElementById("btn-copy-norm");
+const btnDownloadPdf = document.getElementById("btn-download-pdf");
 const summaryBox = document.getElementById("summary-box");
 const tablaBody = document.getElementById("tabla-body");
 
 let ultimoNormalizado = "";
+let ultimaConsulta = null;
 
 const jsonEditor = createJsonEditorView({
   root: document.getElementById("json-viewer"),
@@ -30,7 +33,30 @@ btnCopyNorm.addEventListener("click", () => {
   setTimeout(() => (btnCopyNorm.textContent = "Copiar Normalizado"), 1400);
 });
 
+btnDownloadPdf.addEventListener("click", async () => {
+  if (!ultimaConsulta) return;
+  const { tipo, numero } = ultimaConsulta;
+  const label = btnDownloadPdf.querySelector("span");
+  btnDownloadPdf.disabled = true;
+  label.textContent = "Generando...";
+  try {
+    await descargarReportePdf(tipo, numero);
+    label.textContent = "Descargado";
+    setTimeout(() => {
+      label.textContent = "Descargar PDF";
+      btnDownloadPdf.disabled = false;
+    }, 1400);
+  } catch (error) {
+    label.textContent = "Error";
+    setTimeout(() => {
+      label.textContent = "Descargar PDF";
+      btnDownloadPdf.disabled = false;
+    }, 1600);
+  }
+});
+
 async function manejarConsulta(tipo, numero) {
+  btnDownloadPdf.disabled = true;
   try {
     const payload = await consultarIdentidad(tipo, numero);
     const normalized = payload.normalized;
@@ -48,6 +74,8 @@ async function manejarConsulta(tipo, numero) {
     renderContractTable(tablaBody, fields, normalized ? normalized.mappings : {});
 
     ultimoNormalizado = normalized ? JSON.stringify(normalized, null, 2) : "";
+    ultimaConsulta = esOk ? { tipo, numero } : null;
+    btnDownloadPdf.disabled = !esOk;
     jsonEditor.setData(payload.raw !== undefined ? payload.raw : payload);
   } catch (error) {
     resultado.classList.remove("hidden");
@@ -58,6 +86,8 @@ async function manejarConsulta(tipo, numero) {
     renderSummary(summaryBox, {});
     renderContractTable(tablaBody, {}, {});
     ultimoNormalizado = "";
+    ultimaConsulta = null;
+    btnDownloadPdf.disabled = true;
     jsonEditor.setData({ error: String(error) });
   }
 }
