@@ -139,6 +139,7 @@ MAP_DNI_NOMBRE_COMPLETO=nombreCompleto
 Notas:
 
 - `PROVIDER_AUTH_TYPE` acepta `bearer`, `query`, `header` o `none`.
+- `APP_AUTHOR_NAME`, `APP_AUTHOR_URL`, `APP_REPO_NAME` y `APP_REPO_URL` son opcionales y configuran los créditos del pie de página mediante `GET /api/v1/meta`. Si las URLs faltan o no son `http/https`, el pie permanece oculto.
 - Cada `MAP_*` acepta varios alias separados por coma; se usa el primer valor no vacío encontrado.
 - `PROVIDER_DATA_ROOT` admite rutas anidadas con puntos, por ejemplo `data` o `result.persona`.
 - Si el documento no viene en la respuesta, el adaptador lo rellena con el número consultado. Si falta `nombreCompleto` en DNI, se calcula a partir de nombres y apellidos. Ambos casos se marcan como `computed` / `calculado`.

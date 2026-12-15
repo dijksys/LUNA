@@ -93,6 +93,10 @@ class AppConfig:
     provider_data_root: str = ""
     dni_map: dict = field(default_factory=lambda: dict(DEFAULT_DNI_ALIASES))
     ruc_map: dict = field(default_factory=lambda: dict(DEFAULT_RUC_ALIASES))
+    app_author_name: str = ""
+    app_author_url: str = ""
+    app_repo_name: str = ""
+    app_repo_url: str = ""
 
     @classmethod
     def from_env(cls) -> "AppConfig":
@@ -111,4 +115,8 @@ class AppConfig:
             provider_data_root=os.getenv("PROVIDER_DATA_ROOT", "").strip(),
             dni_map=_parse_map(DNI_ENV_MAP, DEFAULT_DNI_ALIASES),
             ruc_map=_parse_map(RUC_ENV_MAP, DEFAULT_RUC_ALIASES),
+            app_author_name=os.getenv("APP_AUTHOR_NAME", "").strip(),
+            app_author_url=os.getenv("APP_AUTHOR_URL", "").strip(),
+            app_repo_name=os.getenv("APP_REPO_NAME", "").strip(),
+            app_repo_url=os.getenv("APP_REPO_URL", "").strip(),
         )

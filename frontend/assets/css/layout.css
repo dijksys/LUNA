@@ -1,4 +1,5 @@
 .wrapper {
+  flex: 1 0 auto;
   max-width: 1360px;
   width: 100%;
   margin: 0 auto;
@@ -175,4 +176,49 @@
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Minimalist Footer Credits */
+.app-footer {
+  max-width: 1360px;
+  width: 100%;
+  margin: 2.5rem auto 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.app-footer.hidden,
+.footer-link.hidden,
+.footer-sep.hidden {
+  display: none;
+}
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.footer-link:hover {
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+.footer-link svg {
+  flex: 0 0 auto;
+  opacity: 0.85;
+}
+.footer-link:hover svg {
+  opacity: 1;
+}
+.footer-sep {
+  color: var(--border-strong);
+  user-select: none;
 }

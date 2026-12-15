@@ -27,6 +27,16 @@ def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
     server = HttpServer(config.server_host, config.server_port, BASE_DIR / "frontend")
     IdentityRouter(service).register(server)
     ReportRouter(report_service).register(server)
+    server.add_route(
+        "/api/v1/meta",
+        lambda _query: (
+            200,
+            {
+                "author": {"name": config.app_author_name, "url": config.app_author_url},
+                "repo": {"name": config.app_repo_name, "url": config.app_repo_url},
+            },
+        ),
+    )
     return server, config
 
 

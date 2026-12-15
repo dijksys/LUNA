@@ -97,6 +97,58 @@ async function manejarConsulta(tipo, numero) {
   }
 }
 
+function parseHttpUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed;
+  } catch (_) {
+    // URL inválida
+  }
+  return null;
+}
+
+async function cargarCreditos() {
+  const footer = document.getElementById("app-footer");
+  const authorLink = document.getElementById("footer-author");
+  const authorLabel = document.getElementById("footer-author-label");
+  const repoLink = document.getElementById("footer-repo");
+  const repoLabel = document.getElementById("footer-repo-label");
+  const sep = document.getElementById("footer-sep");
+
+  try {
+    const res = await fetch("/api/v1/meta");
+    if (!res.ok) return;
+    const meta = await res.json();
+
+    let authorVisible = false;
+    let repoVisible = false;
+
+    const authorUrl = parseHttpUrl(meta && meta.author ? meta.author.url : "");
+    if (authorUrl) {
+      const authorName = meta.author.name && String(meta.author.name).trim();
+      authorLink.href = authorUrl.href;
+      authorLabel.textContent = authorName || authorUrl.pathname.replace(/^\/+/, "");
+      authorLink.classList.remove("hidden");
+      authorVisible = true;
+    }
+
+    const repoUrl = parseHttpUrl(meta && meta.repo ? meta.repo.url : "");
+    if (repoUrl) {
+      const repoName = meta.repo.name && String(meta.repo.name).trim();
+      repoLink.href = repoUrl.href;
+      repoLabel.textContent = repoName || repoUrl.pathname.replace(/^\/+/, "");
+      repoLink.classList.remove("hidden");
+      repoVisible = true;
+    }
+
+    sep.classList.toggle("hidden", !(authorVisible && repoVisible));
+    footer.classList.toggle("hidden", !(authorVisible || repoVisible));
+  } catch (_) {
+    // Créditos opcionales: si falla /api/v1/meta, el pie permanece oculto
+  }
+}
+
 initSearchForm({
   form: document.getElementById("form"),
   input: document.getElementById("numero"),
@@ -105,3 +157,5 @@ initSearchForm({
   submitButton: document.getElementById("btn-submit"),
   onSearch: manejarConsulta,
 });
+
+cargarCreditos();
