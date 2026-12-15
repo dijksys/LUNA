@@ -13,6 +13,7 @@ WHITE = (1.0, 1.0, 1.0)
 
 def _escape_text(text: str) -> str:
     clean = str(text).replace("\r", " ").replace("\n", " ")
+    clean = clean.encode("cp1252", errors="replace").decode("cp1252")
     return clean.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
@@ -155,7 +156,9 @@ class PDFBuilder:
                 f"startxref\n{xref_offset}\n%%EOF"
             ).encode("ascii")
         )
-        return bytes(out)
+        result = bytes(out)
+        assert result.startswith(b"%PDF-1.4") and result.endswith(b"%%EOF")
+        return result
 
 
 def build_report_pdf(report: dict) -> bytes:

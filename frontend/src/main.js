@@ -35,19 +35,19 @@ btnCopyNorm.addEventListener("click", () => {
 
 btnDownloadPdf.addEventListener("click", async () => {
   if (!ultimaConsulta) return;
-  const { tipo, numero } = ultimaConsulta;
   const label = btnDownloadPdf.querySelector("span");
   btnDownloadPdf.disabled = true;
   label.textContent = "Generando...";
   try {
-    await descargarReportePdf(tipo, numero);
+    await descargarReportePdf(ultimaConsulta);
     label.textContent = "Descargado";
     setTimeout(() => {
       label.textContent = "Descargar PDF";
       btnDownloadPdf.disabled = false;
     }, 1400);
   } catch (error) {
-    label.textContent = "Error";
+    console.error("[LUNA PDF]", error);
+    label.textContent = "Error al generar";
     setTimeout(() => {
       label.textContent = "Descargar PDF";
       btnDownloadPdf.disabled = false;
@@ -74,7 +74,7 @@ async function manejarConsulta(tipo, numero) {
     renderContractTable(tablaBody, fields, normalized ? normalized.mappings : {});
 
     ultimoNormalizado = normalized ? JSON.stringify(normalized, null, 2) : "";
-    ultimaConsulta = esOk ? { tipo, numero } : null;
+    ultimaConsulta = esOk ? { tipo, numero, normalized } : null;
     btnDownloadPdf.disabled = !esOk;
     jsonEditor.setData(payload.raw !== undefined ? payload.raw : payload);
   } catch (error) {

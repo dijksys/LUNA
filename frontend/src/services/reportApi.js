@@ -1,6 +1,10 @@
-export async function descargarReportePdf(tipo, numero) {
-  const params = new URLSearchParams({ tipo, numero });
-  const res = await fetch(`/api/v1/reports/pdf?${params.toString()}`);
+export async function descargarReportePdf({ tipo, numero, normalized }) {
+  const res = await fetch("/api/v1/reports/pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ normalized }),
+  });
+
   if (!res.ok) {
     let mensaje = "No se pudo generar el reporte PDF.";
     try {
@@ -11,6 +15,19 @@ export async function descargarReportePdf(tipo, numero) {
     }
     throw new Error(mensaje);
   }
+
+  const contentType = res.headers.get("Content-Type") || "";
+  if (!contentType.includes("application/pdf")) {
+    let mensaje = "El servidor no devolvió un archivo PDF válido.";
+    try {
+      const data = await res.json();
+      if (data && data.error) mensaje = data.error;
+    } catch (_) {
+      // Respuesta no JSON
+    }
+    throw new Error(mensaje);
+  }
+
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement("a");

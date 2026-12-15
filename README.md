@@ -19,7 +19,7 @@ LUNA/
 │   ├── main.py                        # Punto de entrada y ensamblado de dependencias
 │   ├── core/
 │   │   ├── config.py                  # Cargador nativo de .env y AppConfig
-│   │   └── server.py                  # Servidor HTTP, enrutador API y estáticos
+│   │   └── server.py                  # ThreadingHTTPServer concurrente, rutas API y estáticos
 │   └── modules/
 │       ├── providers/
 │       │   ├── base.py                # Contrato base IdentityProvider / ProviderResponse
@@ -103,12 +103,14 @@ Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos 
 
 ## Reportes PDF ejecutivos
 
-El módulo `backend/modules/reports/` genera fichas PDF 1.4 ejecutivas con la librería estándar de Python (sin `pip` ni dependencias externas). Reutiliza `IdentityService.consultar()` y transforma el contrato normalizado a etiquetas humanas en español, excluyendo metadatos técnicos del proveedor.
+El módulo `backend/modules/reports/` genera fichas PDF 1.4 ejecutivas con la librería estándar de Python (sin `pip` ni dependencias externas). Transforma el contrato normalizado a etiquetas humanas en español, excluyendo metadatos técnicos del proveedor. El servidor usa `ThreadingHTTPServer` con `daemon_threads` y `allow_reuse_address` para atender peticiones concurrentes y permitir reinicios limpios.
 
-- **Endpoint:** `GET /api/v1/reports/pdf?tipo=<dni|ruc>&numero=<digitos>`
+- **Endpoint principal:** `POST /api/v1/reports/pdf` con `Content-Type: application/json` y cuerpo `{"normalized": {...}}`. El frontend reutiliza los datos ya consultados y el servidor genera el PDF sin volver a llamar al proveedor externo.
+- **Fallback compatible:** `GET /api/v1/reports/pdf?tipo=<dni|ruc>&numero=<digitos>` (realiza la consulta al proveedor).
 - **Respuesta exitosa:** `application/pdf` con `Content-Disposition: attachment; filename="reporte-dni-<numero>.pdf"` o `reporte-ruc-<numero>.pdf`.
-- **Errores controlados en JSON:** `400` (parámetros inválidos), `404` (documento no encontrado) y `502` (fallo del proveedor).
-- **Interfaz:** botón `Descargar PDF` en la tarjeta de estado, habilitado solo tras una consulta exitosa. El PDF incluye encabezado con fecha de emisión, bloque destacado del titular/entidad, tabla de datos sin campos vacíos y pie de página con numeración.
+- **Errores controlados en JSON:** `400` (datos/parámetros inválidos), `404` (documento no encontrado) y `502` (fallo del proveedor).
+- **Interfaz:** botón `Descargar PDF` en la tarjeta de estado, habilitado solo tras una consulta exitosa y con estados `Generando...`, `Descargado` y `Error al generar`. El PDF incluye encabezado con fecha de emisión, bloque destacado del titular/entidad, tabla de datos sin campos vacíos y pie de página con numeración.
+- **Conexiones:** respuestas con `HTTP/1.1` y `Connection: close`, manejo de cierres abruptos (`BrokenPipeError`/`ConnectionResetError`) y `204 No Content` para `/favicon.ico`.
 
 ## Adaptar otro proveedor
 
