@@ -1,7 +1,7 @@
 (() => {
   let modoActual = "auto";
-  let ultimoJson = "";
-  let jsonData = null;
+  let ultimoNormalizado = "";
+  let rawData = null;
   let jsonMinificado = false;
   let jsonColapsado = false;
   let timerCopiaJson = null;
@@ -10,7 +10,7 @@
   const inputNum = document.getElementById("numero");
   const counter = document.getElementById("counter");
   const btnSubmit = document.getElementById("btn-submit");
-  const btnCopy = document.getElementById("btn-copy");
+  const btnCopyNorm = document.getElementById("btn-copy-norm");
   const resultado = document.getElementById("resultado");
   const jsonViewer = document.getElementById("json-viewer");
   const editorBody = document.querySelector(".editor-body");
@@ -26,7 +26,13 @@
   }
 
   function escaparHtml(texto) {
-    return texto.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    return String(texto).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[c]));
   }
 
   function resaltarLinea(linea) {
@@ -46,11 +52,11 @@
     );
   }
 
-  function jsonActivo() {
-    if (jsonData === null) return "";
+  function rawActivo() {
+    if (rawData === null) return "";
     return jsonMinificado
-      ? JSON.stringify(jsonData)
-      : JSON.stringify(jsonData, null, 2);
+      ? JSON.stringify(rawData)
+      : JSON.stringify(rawData, null, 2);
   }
 
   function formatearBytes(bytes) {
@@ -59,9 +65,8 @@
   }
 
   function renderJson() {
-    if (jsonData === null) return;
-    const texto = jsonActivo();
-    const lineas = texto.split("\n");
+    const texto = rawActivo();
+    const lineas = texto ? texto.split("\n") : ["(sin payload)"];
     const fragmento = document.createDocumentFragment();
 
     lineas.forEach((linea, i) => {
@@ -81,11 +86,11 @@
     });
 
     editorBody.replaceChildren(fragmento);
-    editorMeta.textContent = `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} · ${formatearBytes(new Blob([texto]).size)}`;
+    editorMeta.textContent = `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} · ${formatearBytes(new Blob([texto || ""]).size)}`;
   }
 
-  function resetearVisorJson(data) {
-    jsonData = data;
+  function resetearVisorJson(raw) {
+    rawData = raw;
     jsonMinificado = false;
     jsonColapsado = false;
     clearTimeout(timerCopiaJson);
@@ -98,31 +103,32 @@
     renderJson();
   }
 
-  function renderResumen(data) {
+  function renderResumen(fields) {
     const summaryBox = document.getElementById("summary-box");
 
-    if (data.nombres) {
-      const nombreFull = `${data.nombres} ${data.apellidoPaterno || ""} ${data.apellidoMaterno || ""}`.trim();
+    if (fields.nombres || fields.nombreCompleto) {
+      const nombreFull = fields.nombreCompleto ||
+        `${fields.nombres || ""} ${fields.apellidoPaterno || ""} ${fields.apellidoMaterno || ""}`.trim();
       const verif =
-        data.codVerifica !== undefined
-          ? `Dígito verificador: ${data.codVerifica}${data.codVerificaLetra ? " / " + data.codVerificaLetra : ""}`
+        fields.codVerifica != null
+          ? `Dígito verificador: ${fields.codVerifica}${fields.codVerificaLetra ? " / " + fields.codVerificaLetra : ""}`
           : "";
       summaryBox.innerHTML = `
         <div>
           <div class="summary-label">Persona Natural (RENIEC)</div>
-          <div class="summary-title">${nombreFull}</div>
-          <div class="summary-sub">${verif}</div>
+          <div class="summary-title">${escaparHtml(nombreFull)}</div>
+          <div class="summary-sub">${escaparHtml(verif)}</div>
         </div>`;
       summaryBox.classList.remove("hidden");
       return;
     }
 
-    if (data.razonSocial) {
+    if (fields.razonSocial) {
       summaryBox.innerHTML = `
         <div>
           <div class="summary-label">Contribuyente (SUNAT)</div>
-          <div class="summary-title">${data.razonSocial}</div>
-          <div class="summary-sub">${data.estado || ""} • ${data.condicion || ""}</div>
+          <div class="summary-title">${escaparHtml(fields.razonSocial)}</div>
+          <div class="summary-sub">${escaparHtml(fields.estado || "")} • ${escaparHtml(fields.condicion || "")}</div>
         </div>`;
       summaryBox.classList.remove("hidden");
       return;
@@ -131,44 +137,68 @@
     summaryBox.classList.add("hidden");
   }
 
-  function renderFoto(payload) {
+  function renderFoto(normalized) {
     const fotoBox = document.getElementById("foto-container");
-    if (payload.foto_src) {
+    const fields = normalized.fields || {};
+    if (fields.foto) {
       fotoBox.innerHTML = `
-        <img src="${payload.foto_src}" alt="Foto" />
+        <img src="${escaparHtml(fields.foto)}" alt="Foto" />
         <div>
           <strong style="color:var(--ok-text);">Fotografía detectada</strong>
-          <div style="margin-top:2px;">Campo: <code>${payload.foto_campo}</code></div>
+          <div style="margin-top:2px;">Campo: <code>${escaparHtml(normalized.foto_campo || "foto")}</code></div>
         </div>`;
     } else {
       fotoBox.innerHTML = `<span>Sin fotografía adjunta en el payload de respuesta.</span>`;
     }
   }
 
-  function renderTabla(data, camposOficiales) {
+  function renderTabla(fields, mappings) {
     const tbody = document.getElementById("tabla-body");
     tbody.innerHTML = "";
-    const oficiales = new Set(camposOficiales || []);
 
-    for (const [k, v] of Object.entries(data)) {
-      const esOficial = oficiales.has(k);
-      const rawStr = typeof v === "string" ? v : JSON.stringify(v);
-      const displayVal = rawStr.length > 160 ? rawStr.slice(0, 160) + "..." : JSON.stringify(v);
+    for (const [k, v] of Object.entries(fields)) {
+      const esNull = v === null || v === undefined;
+      const rawStr = esNull ? "" : typeof v === "string" ? v : JSON.stringify(v);
+      const display = esNull ? "null" : rawStr.length > 160 ? rawStr.slice(0, 160) + "..." : rawStr;
+      const origen = mappings ? mappings[k] : null;
 
       const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="key-cell">${k}</td>
-        <td class="val-cell">${displayVal}<button type="button" class="copy-mini">copiar</button></td>
-        <td><span class="pill ${esOficial ? "pill-oficial" : "pill-extra"}">${esOficial ? "Oficial" : "Extra"}</span></td>
-      `;
 
-      const miniBtn = tr.querySelector(".copy-mini");
-      miniBtn.addEventListener("click", () => {
-        navigator.clipboard.writeText(rawStr);
-        miniBtn.textContent = "ok";
-        setTimeout(() => (miniBtn.textContent = "copiar"), 1000);
-      });
+      const tdKey = document.createElement("td");
+      tdKey.className = "key-cell";
+      tdKey.textContent = k;
 
+      const tdVal = document.createElement("td");
+      tdVal.className = esNull ? "val-cell val-null" : "val-cell";
+      tdVal.textContent = display;
+      if (!esNull) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy-mini";
+        btn.textContent = "copiar";
+        btn.addEventListener("click", () => {
+          navigator.clipboard.writeText(rawStr);
+          btn.textContent = "ok";
+          setTimeout(() => (btn.textContent = "copiar"), 1000);
+        });
+        tdVal.appendChild(btn);
+      }
+
+      const tdOrig = document.createElement("td");
+      const pill = document.createElement("span");
+      if (origen === "computed") {
+        pill.className = "pill pill-computed";
+        pill.textContent = "calculado";
+      } else if (origen) {
+        pill.className = "pill pill-origin";
+        pill.textContent = `← ${origen}`;
+      } else {
+        pill.className = "pill pill-none";
+        pill.textContent = "sin dato";
+      }
+      tdOrig.appendChild(pill);
+
+      tr.append(tdKey, tdVal, tdOrig);
       tbody.appendChild(tr);
     }
   }
@@ -188,11 +218,11 @@
     actualizarContador();
   });
 
-  btnCopy.addEventListener("click", () => {
-    if (!ultimoJson) return;
-    navigator.clipboard.writeText(ultimoJson);
-    btnCopy.textContent = "Copiado";
-    setTimeout(() => (btnCopy.textContent = "Copiar JSON"), 1400);
+  btnCopyNorm.addEventListener("click", () => {
+    if (!ultimoNormalizado) return;
+    navigator.clipboard.writeText(ultimoNormalizado);
+    btnCopyNorm.textContent = "Copiado";
+    setTimeout(() => (btnCopyNorm.textContent = "Copiar Normalizado"), 1400);
   });
 
   btnFormat.addEventListener("click", () => {
@@ -209,8 +239,8 @@
   });
 
   btnJsonCopy.addEventListener("click", () => {
-    if (jsonData === null) return;
-    navigator.clipboard.writeText(jsonActivo());
+    if (rawData === null) return;
+    navigator.clipboard.writeText(rawActivo());
     btnJsonCopy.textContent = "Copiado";
     clearTimeout(timerCopiaJson);
     timerCopiaJson = setTimeout(() => (btnJsonCopy.textContent = "Copiar"), 1400);
@@ -230,22 +260,24 @@
       const params = new URLSearchParams({ tipo, numero });
       const res = await fetch(`/api/consultar?${params.toString()}`);
       const payload = await res.json();
-      const data = payload.data || {};
+      const normalized = payload.normalized;
+      const fields = normalized && normalized.fields ? normalized.fields : {};
 
       resultado.classList.remove("hidden");
 
       const badge = document.getElementById("http-badge");
-      const esOk = payload.status >= 200 && payload.status < 300 && data.success !== false && !data.message;
+      const esOk = payload.status >= 200 && payload.status < 300 && normalized !== null;
       badge.textContent = `HTTP ${payload.status}`;
       badge.className = `http-badge ${esOk ? "http-ok" : "http-err"}`;
-      document.getElementById("endpoint-path").textContent = `/${tipo}/${numero}`;
+      document.getElementById("provider-badge").textContent = payload.provider || "proveedor";
+      document.getElementById("endpoint-path").textContent = payload.endpoint || "/";
 
-      renderResumen(data);
-      renderFoto(payload);
-      renderTabla(data, payload.campos_oficiales);
+      renderResumen(fields);
+      renderFoto(normalized || { fields: {} });
+      renderTabla(fields, normalized ? normalized.mappings : {});
 
-      ultimoJson = JSON.stringify(data, null, 2);
-      resetearVisorJson(data);
+      ultimoNormalizado = normalized ? JSON.stringify(normalized, null, 2) : "";
+      resetearVisorJson(payload.raw !== undefined ? payload.raw : payload);
     } finally {
       btnSubmit.disabled = false;
       btnSubmit.textContent = "Consultar";

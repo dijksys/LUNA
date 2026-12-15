@@ -140,8 +140,17 @@ body {
 .btn-primary:disabled { opacity: 0.6; cursor: wait; }
 
 .endpoint-tag {
-  display: flex; align-items: center; gap: 0.6rem;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem;
   font-family: var(--mono); font-size: 0.84rem;
+}
+.provider-badge {
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid #dbeafe;
 }
 .http-badge {
   padding: 0.22rem 0.55rem;
@@ -224,8 +233,10 @@ td.val-cell { font-family: var(--mono); color: var(--text); word-break: break-wo
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
 }
-.pill-oficial { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
-.pill-extra { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.pill-origin { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); font-family: var(--mono); }
+.pill-computed { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.pill-none { background: var(--surface-subtle); color: var(--text-muted); border: 1px solid var(--border); }
+td.val-null { color: var(--text-muted); font-style: italic; }
 
 .copy-mini {
   opacity: 0;

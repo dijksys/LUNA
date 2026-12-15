@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>APIsPeru Inspector</title>
+  <title>LUNA · Inspector de Proveedores DNI/RUC</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -38,10 +38,11 @@
     <div id="resultado" class="hidden">
       <section class="card status-card">
         <div class="endpoint-tag">
+          <span id="provider-badge" class="provider-badge">proveedor</span>
           <span id="http-badge" class="http-badge http-ok">HTTP 200</span>
           <span id="endpoint-path">/dni/61298912</span>
         </div>
-        <button id="btn-copy" type="button" class="btn-ghost">Copiar JSON</button>
+        <button id="btn-copy-norm" type="button" class="btn-ghost">Copiar Normalizado</button>
       </section>
 
       <section class="card">
@@ -52,9 +53,9 @@
           <table>
             <thead>
               <tr>
-                <th>Campo</th>
-                <th>Valor</th>
-                <th style="width:95px;">Esquema</th>
+                <th>Campo LUNA</th>
+                <th>Valor Normalizado</th>
+                <th style="width:190px;">Origen Proveedor</th>
               </tr>
             </thead>
             <tbody id="tabla-body"></tbody>
@@ -69,7 +70,7 @@
                     <span class="wc-yellow"></span>
                     <span class="wc-green"></span>
                   </div>
-                  <span class="editor-tab">response.json</span>
+                  <span class="editor-tab">raw-response.json</span>
                   <span id="json-meta" class="editor-meta">0 líneas · 0 B</span>
                 </div>
                 <div class="json-controls">
