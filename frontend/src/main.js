@@ -111,10 +111,7 @@ function parseHttpUrl(rawUrl) {
 async function cargarCreditos() {
   const footer = document.getElementById("app-footer");
   const authorLink = document.getElementById("footer-author");
-  const authorLabel = document.getElementById("footer-author-label");
   const repoLink = document.getElementById("footer-repo");
-  const repoLabel = document.getElementById("footer-repo-label");
-  const sep = document.getElementById("footer-sep");
 
   try {
     const res = await fetch("/api/v1/meta");
@@ -128,7 +125,10 @@ async function cargarCreditos() {
     if (authorUrl) {
       const authorName = meta.author.name && String(meta.author.name).trim();
       authorLink.href = authorUrl.href;
-      authorLabel.textContent = authorName || authorUrl.pathname.replace(/^\/+/, "");
+      if (authorName) {
+        authorLink.title = `GitHub · ${authorName}`;
+        authorLink.setAttribute("aria-label", `GitHub · ${authorName}`);
+      }
       authorLink.classList.remove("hidden");
       authorVisible = true;
     }
@@ -137,12 +137,14 @@ async function cargarCreditos() {
     if (repoUrl) {
       const repoName = meta.repo.name && String(meta.repo.name).trim();
       repoLink.href = repoUrl.href;
-      repoLabel.textContent = repoName || repoUrl.pathname.replace(/^\/+/, "");
+      if (repoName) {
+        repoLink.title = `Repositorio · ${repoName}`;
+        repoLink.setAttribute("aria-label", `Repositorio · ${repoName}`);
+      }
       repoLink.classList.remove("hidden");
       repoVisible = true;
     }
 
-    sep.classList.toggle("hidden", !(authorVisible && repoVisible));
     footer.classList.toggle("hidden", !(authorVisible || repoVisible));
   } catch (_) {
     // Créditos opcionales: si falla /api/v1/meta, el pie permanece oculto
