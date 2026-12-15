@@ -81,6 +81,9 @@ export function createJsonEditorView({
     clearTimeout(timerCopia);
 
     root.classList.remove("collapsed");
+    buttonFormat.disabled = false;
+    buttonCollapse.disabled = false;
+    buttonCopy.disabled = false;
     buttonFormat.textContent = "Formateado";
     buttonCollapse.textContent = "Colapsar";
     buttonCollapse.setAttribute("aria-expanded", "true");

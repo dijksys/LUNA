@@ -5,7 +5,7 @@ import { renderSummary } from "./modules/inspector/summaryView.js";
 import { renderContractTable } from "./modules/inspector/contractTable.js";
 import { createJsonEditorView } from "./modules/inspector/jsonEditorView.js";
 
-const resultado = document.getElementById("resultado");
+const resultado = document.getElementById("resultado-left");
 const providerBadge = document.getElementById("provider-badge");
 const httpBadge = document.getElementById("http-badge");
 const endpointPath = document.getElementById("endpoint-path");

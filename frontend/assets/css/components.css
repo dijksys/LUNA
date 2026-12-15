@@ -15,7 +15,8 @@
 .summary-sub { font-size: 0.8rem; color: var(--text-muted); font-family: var(--mono); margin-top: 0.2rem; }
 
 /* Table */
-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; }
+thead th:first-child { width: 30%; }
 th {
   text-align: left;
   padding: 0.55rem 0.75rem;
@@ -33,7 +34,7 @@ td {
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: #f8fafc; }
 td.key-cell { font-family: var(--mono); font-weight: 600; color: #334155; width: 28%; }
-td.val-cell { font-family: var(--mono); color: var(--text); word-break: break-word; }
+td.val-cell { font-family: var(--mono); color: var(--text); word-break: break-word; overflow-wrap: anywhere; }
 td.val-null { color: var(--text-muted); font-style: italic; }
 
 .pill {
@@ -139,7 +140,8 @@ tr:hover .copy-mini { opacity: 1; }
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.json-btn:hover { background: #1e293b; border-color: #334155; color: #f1f5f9; }
+.json-btn:hover:not(:disabled) { background: #1e293b; border-color: #334155; color: #f1f5f9; }
+.json-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .editor-body {
   position: relative;
   padding: 0.85rem 0;
@@ -148,10 +150,18 @@ tr:hover .copy-mini { opacity: 1; }
   font-size: 0.8rem;
   line-height: 1.55;
   color: #e2e8f0;
+  max-height: calc(100vh - 7rem);
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
+}
+.editor-empty {
+  padding: 2.25rem 1.25rem;
+  text-align: center;
+  color: #64748b;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .editor-body::-webkit-scrollbar { width: 8px; height: 8px; }
 .editor-body::-webkit-scrollbar-track { background: transparent; }

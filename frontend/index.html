@@ -10,72 +10,76 @@
 </head>
 <body>
   <div class="wrapper">
-    <section class="card">
-      <div class="card-body">
-        <form id="form" class="search-grid">
-          <div class="segmented" role="group" aria-label="Tipo de documento">
-            <button type="button" data-mode="auto" class="active">Auto</button>
-            <button type="button" data-mode="dni">DNI</button>
-            <button type="button" data-mode="ruc">RUC</button>
-          </div>
-
-          <div class="input-wrap">
-            <input
-              id="numero"
-              type="text"
-              inputmode="numeric"
-              maxlength="11"
-              placeholder="61298912 o 20123456789"
-              autofocus
-              required
-            />
-            <span id="counter" class="digit-counter">0/8</span>
-          </div>
-
-          <button id="btn-submit" class="btn-primary" type="submit">Consultar</button>
-        </form>
-      </div>
-    </section>
-
-    <div id="resultado" class="hidden">
-      <section class="card status-card">
-        <div class="endpoint-tag">
-          <span id="provider-badge" class="provider-badge">proveedor</span>
-          <span id="http-badge" class="http-badge http-ok">HTTP 200</span>
-          <span id="endpoint-path">/dni/61298912</span>
-        </div>
-        <div class="status-actions">
-          <button id="btn-download-pdf" type="button" class="btn-ghost btn-pdf" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="12" y1="18" x2="12" y2="12" />
-              <polyline points="9 15 12 18 15 15" />
-            </svg>
-            <span>Descargar PDF</span>
-          </button>
-          <button id="btn-copy-norm" type="button" class="btn-ghost">Copiar Normalizado</button>
-        </div>
-      </section>
-
+    <div class="pane-left">
       <section class="card">
         <div class="card-body">
-          <div id="summary-box" class="summary-banner hidden"></div>
+          <form id="form" class="search-grid">
+            <div class="segmented" role="group" aria-label="Tipo de documento">
+              <button type="button" data-mode="auto" class="active">Auto</button>
+              <button type="button" data-mode="dni">DNI</button>
+              <button type="button" data-mode="ruc">RUC</button>
+            </div>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Campo LUNA</th>
-                <th>Valor Normalizado</th>
-                <th style="width:190px;">Origen Proveedor</th>
-              </tr>
-            </thead>
-            <tbody id="tabla-body"></tbody>
-          </table>
+            <div class="input-wrap">
+              <input
+                id="numero"
+                type="text"
+                inputmode="numeric"
+                maxlength="11"
+                placeholder="61298912 o 20123456789"
+                autofocus
+                required
+              />
+              <span id="counter" class="digit-counter">0/8</span>
+            </div>
 
+            <button id="btn-submit" class="btn-primary" type="submit">Consultar</button>
+          </form>
         </div>
       </section>
 
+      <div id="resultado-left" class="hidden">
+        <section class="card status-card">
+          <div class="endpoint-tag">
+            <span id="provider-badge" class="provider-badge">proveedor</span>
+            <span id="http-badge" class="http-badge http-ok">HTTP 200</span>
+            <span id="endpoint-path">/dni/61298912</span>
+          </div>
+          <div class="status-actions">
+            <button id="btn-download-pdf" type="button" class="btn-ghost btn-pdf" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <polyline points="9 15 12 18 15 15" />
+              </svg>
+              <span>Descargar PDF</span>
+            </button>
+            <button id="btn-copy-norm" type="button" class="btn-ghost">Copiar Normalizado</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-body">
+            <div id="summary-box" class="summary-banner hidden"></div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>Campo LUNA</th>
+                  <th>Valor Normalizado</th>
+                  <th style="width:190px;">Origen Proveedor</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-body"></tbody>
+            </table>
+
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="pane-right">
       <section id="json-viewer" class="json-viewer">
         <div class="editor-titlebar">
           <div class="editor-titlebar-left">
@@ -85,15 +89,17 @@
               <span class="wc-green"></span>
             </div>
             <span class="editor-tab">raw-response.json</span>
-            <span id="json-meta" class="editor-meta">0 líneas · 0 B</span>
+            <span id="json-meta" class="editor-meta">Esperando consulta</span>
           </div>
           <div class="json-controls">
-            <button id="btn-format" type="button" class="json-btn">Formateado</button>
-            <button id="btn-collapse" type="button" class="json-btn" aria-expanded="true">Colapsar</button>
-            <button id="btn-copy-raw" type="button" class="json-btn">Copiar</button>
+            <button id="btn-format" type="button" class="json-btn" disabled>Formateado</button>
+            <button id="btn-collapse" type="button" class="json-btn" aria-expanded="true" disabled>Colapsar</button>
+            <button id="btn-copy-raw" type="button" class="json-btn" disabled>Copiar</button>
           </div>
         </div>
-        <div id="editor-body" class="editor-body"></div>
+        <div id="editor-body" class="editor-body">
+          <div class="editor-empty">{ "status": "esperando consulta..." }</div>
+        </div>
       </section>
     </div>
   </div>

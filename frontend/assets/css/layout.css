@@ -1,4 +1,28 @@
-.wrapper { max-width: 840px; margin: 0 auto; }
+.wrapper {
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.pane-left,
+.pane-right {
+  min-width: 0;
+  width: 100%;
+}
+
+.pane-right {
+  position: sticky;
+  top: 1.5rem;
+}
+
+@media (max-width: 960px) {
+  .wrapper { grid-template-columns: 1fr; }
+  .pane-right { position: static; }
+}
 
 /* Cards */
 .card {
@@ -25,9 +49,10 @@
 /* Search Bar */
 .search-grid {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.65rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.55rem;
   align-items: center;
+  min-width: 0;
 }
 @media (max-width: 600px) {
   .search-grid { grid-template-columns: 1fr; }
@@ -46,7 +71,7 @@
   color: var(--text-muted);
   font-size: 0.82rem;
   font-weight: 600;
-  padding: 0.45rem 0.75rem;
+  padding: 0.42rem 0.65rem;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -61,10 +86,12 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 .input-wrap input {
   width: 100%;
-  padding: 0.62rem 4.2rem 0.62rem 0.85rem;
+  min-width: 0;
+  padding: 0.62rem 3.4rem 0.62rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-family: var(--mono);
@@ -95,7 +122,7 @@
   color: #fff;
   border: none;
   border-radius: 8px;
-  padding: 0.65rem 1.2rem;
+  padding: 0.65rem 1rem;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;

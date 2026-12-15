@@ -52,6 +52,8 @@ LUNA/
 
 Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos o RUC de 11) → `ConfigurableHttpProvider` (transporte y auth) → `IdentityNormalizer` (aliases y contrato LUNA).
 
+La interfaz usa un layout dividido en dos columnas iguales (50% / 50%) en escritorio: a la izquierda la búsqueda y el contrato normalizado; a la derecha el visor `raw-response.json` con posición sticky y scroll interno. Por debajo de `960px` colapsa a una sola columna.
+
 ## Configuración y ejecución
 
 1. Copia la plantilla y edita `.env`:
