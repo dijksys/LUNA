@@ -63,13 +63,14 @@ tr:hover .copy-mini { opacity: 1; }
 .copy-mini:hover { color: var(--text); border-color: var(--border-strong); }
 
 /* Raw JSON */
-.json-section { margin-top: 1.5rem; }
 .json-viewer {
+  width: 100%;
+  margin-bottom: 1rem;
   background: #0b1120;
   border: 1px solid #1e293b;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.35);
+  box-shadow: 0 1px 3px rgba(2, 6, 23, 0.25);
 }
 .editor-titlebar {
   display: flex;
@@ -147,7 +148,8 @@ tr:hover .copy-mini { opacity: 1; }
   font-size: 0.8rem;
   line-height: 1.55;
   color: #e2e8f0;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
 }

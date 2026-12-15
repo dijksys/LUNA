@@ -20,7 +20,7 @@ const jsonEditor = createJsonEditorView({
   meta: document.getElementById("json-meta"),
   buttonFormat: document.getElementById("btn-format"),
   buttonCollapse: document.getElementById("btn-collapse"),
-  buttonCopy: document.getElementById("btn-json-copy"),
+  buttonCopy: document.getElementById("btn-copy-raw"),
 });
 
 btnCopyNorm.addEventListener("click", () => {
