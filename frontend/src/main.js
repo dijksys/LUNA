@@ -112,14 +112,12 @@ async function cargarCreditos() {
   const footer = document.getElementById("app-footer");
   const authorLink = document.getElementById("footer-author");
   const repoLink = document.getElementById("footer-repo");
+  footer.classList.remove("hidden");
 
   try {
     const res = await fetch("/api/v1/meta");
     if (!res.ok) return;
     const meta = await res.json();
-
-    let authorVisible = false;
-    let repoVisible = false;
 
     const authorUrl = parseHttpUrl(meta && meta.author ? meta.author.url : "");
     if (authorUrl) {
@@ -130,7 +128,6 @@ async function cargarCreditos() {
         authorLink.setAttribute("aria-label", `GitHub · ${authorName}`);
       }
       authorLink.classList.remove("hidden");
-      authorVisible = true;
     }
 
     const repoUrl = parseHttpUrl(meta && meta.repo ? meta.repo.url : "");
@@ -142,12 +139,11 @@ async function cargarCreditos() {
         repoLink.setAttribute("aria-label", `Repositorio · ${repoName}`);
       }
       repoLink.classList.remove("hidden");
-      repoVisible = true;
     }
 
-    footer.classList.toggle("hidden", !(authorVisible || repoVisible));
+    footer.classList.remove("hidden");
   } catch (_) {
-    // Créditos opcionales: si falla /api/v1/meta, el pie permanece oculto
+    // Créditos opcionales: si falla /api/v1/meta, el enlace a /documentacion sigue visible
   }
 }
 

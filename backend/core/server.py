@@ -97,6 +97,10 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
             self._send_static("index.html")
             return
 
+        if path in ("/documentacion", "/documentacion/"):
+            self._send_static("documentacion.html")
+            return
+
         self._send_static(path.lstrip("/"))
 
     def do_POST(self) -> None:
