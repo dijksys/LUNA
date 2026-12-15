@@ -1,0 +1,20 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.swp
+
+# Fotos generadas
+foto_*.jpg

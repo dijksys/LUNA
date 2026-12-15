@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APIsPeru Inspector</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="wrapper">
+    <section class="card">
+      <div class="card-body">
+        <form id="form" class="search-grid">
+          <div class="segmented" role="group" aria-label="Tipo de documento">
+            <button type="button" data-mode="auto" class="active">Auto</button>
+            <button type="button" data-mode="dni">DNI</button>
+            <button type="button" data-mode="ruc">RUC</button>
+          </div>
+
+          <div class="input-wrap">
+            <input
+              id="numero"
+              type="text"
+              inputmode="numeric"
+              maxlength="11"
+              placeholder="61298912 o 20123456789"
+              autofocus
+              required
+            />
+            <span id="counter" class="digit-counter">0/8</span>
+          </div>
+
+          <button id="btn-submit" class="btn-primary" type="submit">Consultar</button>
+        </form>
+      </div>
+    </section>
+
+    <div id="resultado" class="hidden">
+      <section class="card status-card">
+        <div class="endpoint-tag">
+          <span id="http-badge" class="http-badge http-ok">HTTP 200</span>
+          <span id="endpoint-path">/dni/61298912</span>
+        </div>
+        <button id="btn-copy" type="button" class="btn-ghost">Copiar JSON</button>
+      </section>
+
+      <section class="card">
+        <div class="card-body">
+          <div id="summary-box" class="summary-banner hidden"></div>
+          <div id="foto-container" class="photo-strip"></div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Campo</th>
+                <th>Valor</th>
+                <th style="width:95px;">Esquema</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-body"></tbody>
+          </table>
+
+          <div class="json-section">
+            <div id="json-viewer" class="json-viewer">
+              <div class="editor-titlebar">
+                <div class="editor-titlebar-left">
+                  <div class="window-controls" aria-hidden="true">
+                    <span class="wc-red"></span>
+                    <span class="wc-yellow"></span>
+                    <span class="wc-green"></span>
+                  </div>
+                  <span class="editor-tab">response.json</span>
+                  <span id="json-meta" class="editor-meta">0 líneas · 0 B</span>
+                </div>
+                <div class="json-controls">
+                  <button id="btn-format" type="button" class="json-btn">Formateado</button>
+                  <button id="btn-collapse" type="button" class="json-btn" aria-expanded="true">Colapsar</button>
+                  <button id="btn-json-copy" type="button" class="json-btn">Copiar</button>
+                </div>
+              </div>
+              <div id="editor-body" class="editor-body"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
