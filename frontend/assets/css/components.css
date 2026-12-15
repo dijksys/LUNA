@@ -66,12 +66,28 @@ tr:hover .copy-mini { opacity: 1; }
 /* Raw JSON */
 .json-viewer {
   width: 100%;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
   background: #0b1120;
   border: 1px solid #1e293b;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(2, 6, 23, 0.25);
+}
+.json-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+.json-actions.hidden { display: none; }
+@media (max-width: 600px) {
+  .json-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 .editor-titlebar {
   display: flex;

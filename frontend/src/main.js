@@ -11,6 +11,7 @@ const httpBadge = document.getElementById("http-badge");
 const endpointPath = document.getElementById("endpoint-path");
 const btnCopyNorm = document.getElementById("btn-copy-norm");
 const btnDownloadPdf = document.getElementById("btn-download-pdf");
+const rightActions = document.getElementById("right-actions");
 const summaryBox = document.getElementById("summary-box");
 const tablaBody = document.getElementById("tabla-body");
 
@@ -56,6 +57,8 @@ btnDownloadPdf.addEventListener("click", async () => {
 });
 
 async function manejarConsulta(tipo, numero) {
+  rightActions.classList.add("hidden");
+  ultimaConsulta = null;
   btnDownloadPdf.disabled = true;
   try {
     const payload = await consultarIdentidad(tipo, numero);
@@ -76,6 +79,7 @@ async function manejarConsulta(tipo, numero) {
     ultimoNormalizado = normalized ? JSON.stringify(normalized, null, 2) : "";
     ultimaConsulta = esOk ? { tipo, numero, normalized } : null;
     btnDownloadPdf.disabled = !esOk;
+    rightActions.classList.toggle("hidden", !esOk);
     jsonEditor.setData(payload.raw !== undefined ? payload.raw : payload);
   } catch (error) {
     resultado.classList.remove("hidden");
@@ -88,6 +92,7 @@ async function manejarConsulta(tipo, numero) {
     ultimoNormalizado = "";
     ultimaConsulta = null;
     btnDownloadPdf.disabled = true;
+    rightActions.classList.add("hidden");
     jsonEditor.setData({ error: String(error) });
   }
 }
