@@ -15,6 +15,3 @@ venv/
 .DS_Store
 Thumbs.db
 *.swp
-
-# Fotos generadas
-foto_*.jpg

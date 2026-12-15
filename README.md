@@ -1,24 +1,51 @@
 # LUNA
 
-Inspector y adaptador local agnóstico de proveedores para consultas DNI y RUC, escrito en Python vanilla (solo librería estándar) y HTML/CSS/JavaScript vanilla.
+Inspector y adaptador local agnóstico de proveedores para consultas DNI y RUC, escrito en Python vanilla (solo librería estándar) y HTML/CSS/JavaScript vanilla con ES Modules nativos.
 
-LUNA permite conectar cualquier API REST de consulta de identidad cambiando únicamente variables de entorno: construcción de la petición, autenticación, extracción de datos y mapeo al contrato normalizado. El frontend muestra la tabla del Contrato Normalizado LUNA, el resumen y la fotografía, además del payload crudo del proveedor en un visor JSON.
+LUNA permite conectar cualquier API REST de consulta de identidad cambiando únicamente variables de entorno: construcción de la petición, autenticación, extracción de datos y mapeo al contrato normalizado. El frontend muestra la tabla del Contrato Normalizado LUNA y el visor del payload crudo del proveedor.
 
-## Estructura
+## Arquitectura: Monolito Modular
 
-```
+El proyecto separa estrictamente backend y frontend, organizando cada dominio en módulos de responsabilidad única:
+
+```text
 LUNA/
-├── adapter.py        # Adaptador HTTP y motor de normalización configurable vía .env
-├── server.py         # Servidor HTTP vanilla desacoplado
-├── static/
-│   ├── index.html    # Interfaz con contrato normalizado y visor de payload crudo
-│   ├── app.js        # Lógica de consulta y renderizado en JS vanilla
-│   └── styles.css    # Estilos
-├── .env.example      # Plantilla de configuración, autenticación y mapeo
+├── .env.example
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+├── backend/
+│   ├── __init__.py
+│   ├── main.py                        # Punto de entrada y ensamblado de dependencias
+│   ├── core/
+│   │   ├── config.py                  # Cargador nativo de .env y AppConfig
+│   │   └── server.py                  # Servidor HTTP, enrutador API y estáticos
+│   └── modules/
+│       ├── providers/
+│       │   ├── base.py                # Contrato base IdentityProvider / ProviderResponse
+│       │   └── http_adapter.py        # Transporte HTTP configurable
+│       └── identity/
+│           ├── contracts.py           # Contrato canónico LUNA y normalización
+│           ├── service.py             # Validación y orquestación de consultas
+│           └── router.py              # Endpoint /api/v1/identity/consultar
+└── frontend/
+    ├── index.html                     # Shell HTML
+    ├── assets/css/
+    │   ├── tokens.css                 # Variables, paleta, tipografías y reset
+    │   ├── layout.css                 # Contenedores, búsqueda y tarjeta de estado
+    │   └── components.css             # Resumen, tabla de contrato y editor JSON
+    └── src/
+        ├── main.js                    # Orquestador de la UI
+        ├── services/identityApi.js    # Cliente HTTP del backend
+        └── modules/
+            ├── search/searchForm.js
+            └── inspector/
+                ├── summaryView.js
+                ├── contractTable.js
+                └── jsonEditorView.js
 ```
+
+Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos o RUC de 11) → `ConfigurableHttpProvider` (transporte y auth) → `IdentityNormalizer` (aliases y contrato LUNA).
 
 ## Configuración y ejecución
 
@@ -53,22 +80,25 @@ LUNA/
    MAP_DNI_NOMBRE_COMPLETO=nombreCompleto,nombresCompletos
    MAP_DNI_COD_VERIFICA=codVerifica
    MAP_DNI_COD_VERIFICA_LETRA=codVerificaLetra
-   MAP_DNI_FOTO=foto,imagen,photo,picture
    ```
 
    Las variables `MAP_RUC_*` siguen el mismo esquema; consulta `.env.example` para la lista completa.
 
-3. Inicia el servidor:
+3. Inicia el servidor desde la raíz del proyecto (cualquiera de las dos formas):
 
    ```bash
-   python3 server.py
+   python3 -m backend.main
    ```
 
-4. Abre <http://127.0.0.1:8000> en el navegador.
+   ```bash
+   python3 backend/main.py
+   ```
+
+4. Abre <http://127.0.0.1:8000> en el navegador. La API queda en `/api/v1/identity/consultar?tipo=<dni|ruc>&numero=<digitos>` (se conserva el alias `/api/consultar`).
 
 ## Adaptar otro proveedor
 
-Solo cambia las variables `PROVIDER_*` y `MAP_*` en `.env`, sin tocar código. Ejemplo para un proveedor con autenticación por query. Aquí la clave `token` actúa como **nombre del parámetro** de autenticación en la URL (el valor real siempre se toma de `PROVIDER_TOKEN`):
+Solo cambia las variables `PROVIDER_*` y `MAP_*` en `.env`, sin tocar código. Ejemplo con autenticación por query (la clave `token` es el nombre del parámetro en la URL; el valor real se toma de `PROVIDER_TOKEN`):
 
 ```env
 PROVIDER_NAME=apisnet

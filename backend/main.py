@@ -1,0 +1,44 @@
+from pathlib import Path
+import sys
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from backend.core.config import AppConfig, load_dotenv
+from backend.core.server import HttpServer
+from backend.modules.identity.contracts import IdentityNormalizer
+from backend.modules.identity.router import IdentityRouter
+from backend.modules.identity.service import IdentityService
+from backend.modules.providers.http_adapter import ConfigurableHttpProvider
+
+
+def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
+    if config is None:
+        load_dotenv(BASE_DIR / ".env")
+        config = AppConfig.from_env()
+
+    provider = ConfigurableHttpProvider(config)
+    normalizer = IdentityNormalizer(config)
+    service = IdentityService(provider, normalizer)
+    server = HttpServer(config.server_host, config.server_port, BASE_DIR / "frontend")
+    IdentityRouter(service).register(server)
+    return server, config
+
+
+def main() -> None:
+    server, config = create_app()
+    if not config.provider_token or config.provider_token == "tu_token_aqui":
+        print("[!] Advertencia: PROVIDER_TOKEN no está configurado en .env.")
+    print(
+        f"Inspector LUNA listo en: http://{config.server_host}:{config.server_port} "
+        f"-> {config.provider_name} ({config.provider_base_url})"
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServidor detenido.")
+
+
+if __name__ == "__main__":
+    main()
