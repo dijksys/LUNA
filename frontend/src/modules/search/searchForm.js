@@ -2,11 +2,18 @@ export const DNI_LENGTH = 8;
 export const RUC_LENGTH = 11;
 export const MAX_DOCUMENT_LENGTH = 11;
 
+const MODOS_VALIDOS = new Set(["auto", "dni", "ruc"]);
 const MENSAJE_VACIO = `Introduce tu DNI (${DNI_LENGTH} dígitos) o RUC (${RUC_LENGTH} dígitos).`;
 
 function faltanDigitos(cantidad, documento) {
   const unidad = cantidad === 1 ? "dígito" : "dígitos";
   return `Te faltan ${cantidad} ${unidad} para completar ${documento}.`;
+}
+
+function sobranDigitos(cantidad) {
+  const unidad = cantidad === 1 ? "dígito" : "dígitos";
+  const verbo = cantidad === 1 ? "sobra" : "sobran";
+  return `Te ${verbo} ${cantidad} ${unidad}.`;
 }
 
 function resultado(valid, tipo, message, state, remaining) {
@@ -49,7 +56,14 @@ export function validarDocumento(modo, numero) {
       const restantes = DNI_LENGTH - longitud;
       return resultado(false, "dni", faltanDigitos(restantes, "el DNI"), "incomplete", restantes);
     }
-    return resultado(false, "dni", `El DNI debe contener exactamente ${DNI_LENGTH} dígitos.`, "invalid", 0);
+    const sobrantes = longitud - DNI_LENGTH;
+    return resultado(
+      false,
+      "dni",
+      `El DNI debe contener exactamente ${DNI_LENGTH} dígitos. ${sobranDigitos(sobrantes)}`,
+      "invalid",
+      0
+    );
   }
 
   if (modoNormalizado === "ruc") {
@@ -60,7 +74,14 @@ export function validarDocumento(modo, numero) {
       const restantes = RUC_LENGTH - longitud;
       return resultado(false, "ruc", faltanDigitos(restantes, "el RUC"), "incomplete", restantes);
     }
-    return resultado(false, "ruc", `El RUC debe contener exactamente ${RUC_LENGTH} dígitos.`, "invalid", 0);
+    const sobrantes = longitud - RUC_LENGTH;
+    return resultado(
+      false,
+      "ruc",
+      `El RUC debe contener exactamente ${RUC_LENGTH} dígitos. ${sobranDigitos(sobrantes)}`,
+      "invalid",
+      0
+    );
   }
 
   if (longitud === DNI_LENGTH) {
@@ -84,16 +105,25 @@ export function initSearchForm({
   form,
   input,
   counter,
-  buttons,
+  modeSelect,
   submitButton,
   onSearch,
   errorElement = null,
 }) {
-  let modoActual = "auto";
+  let modoActual = MODOS_VALIDOS.has(modeSelect.value) ? modeSelect.value : "auto";
+  if (modeSelect.value !== modoActual) modeSelect.value = modoActual;
   let ocupado = false;
+  let valorPrevio = input.value;
   const errorEl = errorElement || (typeof document !== "undefined" ? document.getElementById("numero-error") : null);
   const ESTADOS_INPUT = ["input-state-incomplete", "input-state-valid", "input-state-invalid"];
   const ESTADOS_MENSAJE = ["is-empty", "is-incomplete", "is-valid", "is-error"];
+
+  function actualizarLimiteInput(modo) {
+    const limite = modo === "dni" ? DNI_LENGTH : RUC_LENGTH;
+    input.maxLength = limite;
+    input.setAttribute("maxlength", String(limite));
+    return limite;
+  }
 
   function actualizarContador() {
     const len = input.value.length;
@@ -133,39 +163,37 @@ export function initSearchForm({
     return resultadoValidacion;
   }
 
-  function normalizarEntrada() {
+  function normalizarEntrada(limite) {
     const original = input.value;
-    const limpio = original.replace(/\D/g, "").slice(0, MAX_DOCUMENT_LENGTH);
-    if (limpio === original) return;
+    const digitosPrevios = valorPrevio.replace(/\D/g, "");
+    const maxPermitido = digitosPrevios.length > limite
+      ? Math.max(limite, digitosPrevios.length)
+      : limite;
+    const limpio = original.replace(/\D/g, "").slice(0, maxPermitido);
 
-    const inicio = typeof input.selectionStart === "number" ? input.selectionStart : original.length;
-    const digitosAntes = original.slice(0, inicio).replace(/\D/g, "").length;
-    input.value = limpio;
-    if (typeof input.setSelectionRange === "function") {
-      const posicion = Math.min(digitosAntes, limpio.length);
-      input.setSelectionRange(posicion, posicion);
+    if (limpio !== original) {
+      const inicio = typeof input.selectionStart === "number" ? input.selectionStart : original.length;
+      const digitosAntes = original.slice(0, inicio).replace(/\D/g, "").length;
+      input.value = limpio;
+      if (typeof input.setSelectionRange === "function") {
+        const posicion = Math.min(digitosAntes, limpio.length);
+        input.setSelectionRange(posicion, posicion);
+      }
     }
+    valorPrevio = input.value;
   }
 
-  function sincronizarBotones() {
-    buttons.forEach((btn) => {
-      const activo = btn.dataset.mode === modoActual;
-      btn.classList.toggle("active", activo);
-      btn.setAttribute("aria-pressed", String(activo));
-    });
-  }
-
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      modoActual = btn.dataset.mode;
-      sincronizarBotones();
-      actualizarEstadoValidacion();
-      input.focus();
-    });
+  modeSelect.addEventListener("change", () => {
+    modoActual = MODOS_VALIDOS.has(modeSelect.value) ? modeSelect.value : "auto";
+    if (modeSelect.value !== modoActual) modeSelect.value = modoActual;
+    actualizarLimiteInput(modoActual);
+    valorPrevio = input.value;
+    actualizarEstadoValidacion();
   });
 
   input.addEventListener("input", () => {
-    normalizarEntrada();
+    const limite = actualizarLimiteInput(modoActual);
+    normalizarEntrada(limite);
     actualizarEstadoValidacion();
   });
 
@@ -191,6 +219,6 @@ export function initSearchForm({
     }
   });
 
-  sincronizarBotones();
+  actualizarLimiteInput(modoActual);
   actualizarEstadoValidacion();
 }

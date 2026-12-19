@@ -344,7 +344,7 @@ initSearchForm({
   form: document.getElementById("form"),
   input: document.getElementById("numero"),
   counter: document.getElementById("counter"),
-  buttons: Array.from(document.querySelectorAll(".segmented button")),
+  modeSelect: document.getElementById("document-type"),
   submitButton: document.getElementById("btn-submit"),
   onSearch: manejarConsulta,
   errorElement: document.getElementById("numero-error"),

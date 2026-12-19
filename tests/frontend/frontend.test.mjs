@@ -41,6 +41,7 @@ function crearElemento({ value = "", dataset = {} } = {}) {
     dataset,
     textContent: "",
     disabled: false,
+    maxLength: null,
     selectionStart: null,
     selectionEnd: null,
     classList: crearClassList(),
@@ -78,9 +79,7 @@ function montarFormulario(onSearch) {
   const form = crearElemento();
   const input = crearElemento();
   const counter = crearElemento();
-  const auto = crearElemento({ dataset: { mode: "auto" } });
-  const dni = crearElemento({ dataset: { mode: "dni" } });
-  const ruc = crearElemento({ dataset: { mode: "ruc" } });
+  const modeSelect = crearElemento({ value: "auto" });
   const submitButton = crearElemento();
   submitButton.disabled = true;
   const errorElement = crearElemento();
@@ -93,12 +92,17 @@ function montarFormulario(onSearch) {
     form,
     input,
     counter,
-    buttons: [auto, dni, ruc],
+    modeSelect,
     submitButton,
     onSearch: buscar,
     errorElement,
   });
-  return { form, input, counter, auto, dni, ruc, submitButton, errorElement, llamadas };
+  return { form, input, counter, modeSelect, submitButton, errorElement, llamadas };
+}
+
+async function cambiarModo(ui, modo) {
+  ui.modeSelect.value = modo;
+  await disparar(ui.modeSelect, "change");
 }
 
 test("validación: estados vacío, incompleto, válido e inválido", () => {
@@ -131,7 +135,8 @@ test("validación: estados vacío, incompleto, válido e inválido", () => {
   const dniLargo = validarDocumento("dni", "612989121");
   assert.equal(dniLargo.valid, false);
   assert.equal(dniLargo.state, "invalid");
-  assert.equal(dniLargo.message, "El DNI debe contener exactamente 8 dígitos.");
+  assert.equal(dniLargo.message, "El DNI debe contener exactamente 8 dígitos. Te sobra 1 dígito.");
+  assert.equal(validarDocumento("dni", "20123456789").message, "El DNI debe contener exactamente 8 dígitos. Te sobran 3 dígitos.");
 
   for (let len = 1; len <= 10; len += 1) {
     const numero = "2".repeat(len);
@@ -151,7 +156,7 @@ test("validación: estados vacío, incompleto, válido e inválido", () => {
   const rucLargo = validarDocumento("ruc", "201234567890");
   assert.equal(rucLargo.valid, false);
   assert.equal(rucLargo.state, "invalid");
-  assert.equal(rucLargo.message, "El RUC debe contener exactamente 11 dígitos.");
+  assert.equal(rucLargo.message, "El RUC debe contener exactamente 11 dígitos. Te sobra 1 dígito.");
 });
 
 test("validación: modo automático, espacios y caracteres no numéricos", () => {
@@ -192,8 +197,11 @@ test("validación: modo automático, espacios y caracteres no numéricos", () =>
   assert.equal(resolverTipo("auto", "12345"), null);
 });
 
-test("comportamiento: estado inicial, contador, mensajes y clases visuales", async () => {
+test("comportamiento: inicialización Auto, máximo 11, contador y mensajes", async () => {
   const ui = montarFormulario();
+  assert.equal(ui.modeSelect.value, "auto");
+  assert.equal(ui.input.maxLength, 11);
+  assert.equal(ui.input.getAttribute("maxlength"), "11");
   assert.equal(ui.counter.textContent, "0/8");
   assert.equal(ui.submitButton.disabled, true);
   assert.equal(ui.input.getAttribute("aria-invalid"), "false");
@@ -220,6 +228,7 @@ test("comportamiento: estado inicial, contador, mensajes y clases visuales", asy
   assert.equal(ui.errorElement.classList.contains("is-incomplete"), false);
   assert.equal(ui.submitButton.disabled, false);
   assert.equal(ui.input.getAttribute("aria-invalid"), "false");
+  assert.equal(ui.modeSelect.value, "auto");
 
   ui.input.value = "612989121";
   await disparar(ui.input, "input");
@@ -235,6 +244,116 @@ test("comportamiento: estado inicial, contador, mensajes y clases visuales", asy
   assert.equal(ui.counter.textContent, "11/11");
   assert.equal(ui.errorElement.textContent, "RUC válido · 11/11");
   assert.equal(ui.submitButton.disabled, false);
+  assert.equal(ui.modeSelect.value, "auto");
+});
+
+test("comportamiento: límites dinámicos según el selector", async () => {
+  const ui = montarFormulario();
+
+  await cambiarModo(ui, "dni");
+  assert.equal(ui.input.maxLength, 8);
+  assert.equal(ui.input.getAttribute("maxlength"), "8");
+
+  await cambiarModo(ui, "ruc");
+  assert.equal(ui.input.maxLength, 11);
+  assert.equal(ui.input.getAttribute("maxlength"), "11");
+
+  await cambiarModo(ui, "dni");
+  ui.input.value = "1234567";
+  await disparar(ui.input, "input");
+  assert.equal(ui.counter.textContent, "7/8");
+  assert.equal(ui.errorElement.textContent, "Te falta 1 dígito para completar el DNI.");
+  assert.equal(ui.submitButton.disabled, true);
+
+  ui.input.value = "61298912";
+  await disparar(ui.input, "input");
+  assert.equal(ui.counter.textContent, "8/8");
+  assert.equal(ui.submitButton.disabled, false);
+
+  await cambiarModo(ui, "ruc");
+  ui.input.value = "2012345678";
+  await disparar(ui.input, "input");
+  assert.equal(ui.counter.textContent, "10/11");
+  assert.equal(ui.errorElement.textContent, "Te falta 1 dígito para completar el RUC.");
+  assert.equal(ui.submitButton.disabled, true);
+
+  ui.input.value = "20123456789";
+  await disparar(ui.input, "input");
+  assert.equal(ui.counter.textContent, "11/11");
+  assert.equal(ui.submitButton.disabled, false);
+
+  await cambiarModo(ui, "auto");
+  assert.equal(ui.input.maxLength, 11);
+  assert.equal(ui.input.getAttribute("maxlength"), "11");
+});
+
+test("comportamiento: cambiar a DNI conserva un RUC existente y lo marca inválido", async () => {
+  const ui = montarFormulario();
+  ui.input.value = "20123456789";
+  await disparar(ui.input, "input");
+  assert.equal(ui.errorElement.textContent, "RUC válido · 11/11");
+  assert.equal(ui.submitButton.disabled, false);
+
+  await cambiarModo(ui, "dni");
+  assert.equal(ui.input.value, "20123456789");
+  assert.equal(ui.input.maxLength, 8);
+  assert.equal(ui.input.getAttribute("maxlength"), "8");
+  assert.equal(ui.counter.textContent, "11/8");
+  assert.equal(ui.input.classList.contains("input-state-invalid"), true);
+  assert.equal(ui.errorElement.classList.contains("is-error"), true);
+  assert.equal(ui.errorElement.textContent, "El DNI debe contener exactamente 8 dígitos. Te sobran 3 dígitos.");
+  assert.equal(ui.input.getAttribute("aria-invalid"), "true");
+  assert.equal(ui.submitButton.disabled, true);
+
+  ui.input.value = "2012345";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.value, "2012345");
+  assert.equal(ui.counter.textContent, "7/8");
+  assert.equal(ui.errorElement.textContent, "Te falta 1 dígito para completar el DNI.");
+  assert.equal(ui.submitButton.disabled, true);
+
+  ui.input.value = "20123456";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.value, "20123456");
+  assert.equal(ui.counter.textContent, "8/8");
+  assert.equal(ui.errorElement.textContent, "DNI válido · 8/8");
+  assert.equal(ui.submitButton.disabled, false);
+});
+
+test("comportamiento: selector permanece en Auto al reconocer DNI o RUC", async () => {
+  const ui = montarFormulario();
+  ui.input.value = "61298912";
+  await disparar(ui.input, "input");
+  assert.equal(ui.errorElement.textContent, "DNI válido · 8/8");
+  assert.equal(ui.modeSelect.value, "auto");
+
+  ui.input.value = "20123456789";
+  await disparar(ui.input, "input");
+  assert.equal(ui.errorElement.textContent, "RUC válido · 11/11");
+  assert.equal(ui.modeSelect.value, "auto");
+});
+
+test("comportamiento: pegado respeta el límite del tipo seleccionado", async () => {
+  const ui = montarFormulario();
+  await cambiarModo(ui, "dni");
+  ui.input.value = "20123456789";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.value, "20123456");
+  assert.equal(ui.counter.textContent, "8/8");
+  assert.equal(ui.submitButton.disabled, false);
+
+  const uiRuc = montarFormulario();
+  await cambiarModo(uiRuc, "ruc");
+  uiRuc.input.value = "201234567890";
+  await disparar(uiRuc.input, "input");
+  assert.equal(uiRuc.input.value, "20123456789");
+  assert.equal(uiRuc.counter.textContent, "11/11");
+
+  const uiAuto = montarFormulario();
+  uiAuto.input.value = "201234567890123";
+  await disparar(uiAuto.input, "input");
+  assert.equal(uiAuto.input.value, "20123456789");
+  assert.equal(uiAuto.input.maxLength, 11);
 });
 
 test("comportamiento: normalización de entrada y conservación del cursor", async () => {
@@ -257,52 +376,17 @@ test("comportamiento: normalización de entrada y conservación del cursor", asy
   assert.equal(ui.input.value.length, 11);
 });
 
-test("comportamiento: cambio de modo conserva el contenido y recalcula todo", async () => {
-  const ui = montarFormulario();
-  assert.equal(ui.auto.getAttribute("aria-pressed"), "true");
-  assert.equal(ui.dni.getAttribute("aria-pressed"), "false");
-
-  ui.input.value = "20123456789";
-  await disparar(ui.input, "input");
-  assert.equal(ui.errorElement.textContent, "RUC válido · 11/11");
-
-  await disparar(ui.dni, "click");
-  assert.equal(ui.input.value, "20123456789");
-  assert.equal(ui.counter.textContent, "11/8");
-  assert.equal(ui.dni.getAttribute("aria-pressed"), "true");
-  assert.equal(ui.auto.getAttribute("aria-pressed"), "false");
-  assert.equal(ui.input.classList.contains("input-state-invalid"), true);
-  assert.equal(ui.errorElement.textContent, "El DNI debe contener exactamente 8 dígitos.");
-  assert.equal(ui.errorElement.classList.contains("is-error"), true);
-  assert.equal(ui.input.getAttribute("aria-invalid"), "true");
-  assert.equal(ui.submitButton.disabled, true);
-
-  await disparar(ui.ruc, "click");
-  assert.equal(ui.input.value, "20123456789");
-  assert.equal(ui.errorElement.textContent, "RUC válido · 11/11");
-  assert.equal(ui.ruc.getAttribute("aria-pressed"), "true");
-  assert.equal(ui.dni.getAttribute("aria-pressed"), "false");
-  assert.equal(ui.submitButton.disabled, false);
-
-  ui.input.value = "123";
-  await disparar(ui.input, "input");
-  assert.equal(ui.errorElement.textContent, "Te faltan 8 dígitos para completar el RUC.");
-  assert.equal(ui.counter.textContent, "3/11");
-
-  await disparar(ui.dni, "click");
-  assert.equal(ui.input.value, "123");
-  assert.equal(ui.errorElement.textContent, "Te faltan 5 dígitos para completar el DNI.");
-  assert.equal(ui.counter.textContent, "3/8");
-});
-
 test("comportamiento: modo vacío no muestra error al cambiar de tipo", async () => {
   const ui = montarFormulario();
-  await disparar(ui.dni, "click");
+  await cambiarModo(ui, "dni");
   assert.equal(ui.errorElement.textContent, "Introduce tu DNI (8 dígitos) o RUC (11 dígitos).");
   assert.equal(ui.errorElement.classList.contains("is-empty"), true);
   assert.equal(ui.errorElement.classList.contains("is-error"), false);
   assert.equal(ui.input.getAttribute("aria-invalid"), "false");
   assert.equal(ui.submitButton.disabled, true);
+  await cambiarModo(ui, "ruc");
+  assert.equal(ui.errorElement.textContent, "Introduce tu DNI (8 dígitos) o RUC (11 dígitos).");
+  assert.equal(ui.input.getAttribute("aria-invalid"), "false");
 });
 
 test("comportamiento: submit inválido se bloquea y válido muestra estado de carga", async () => {
@@ -332,6 +416,28 @@ test("comportamiento: submit inválido se bloquea y válido muestra estado de ca
   assert.equal(ui2.submitButton.textContent, "Consultar");
   assert.equal(ui2.submitButton.disabled, false);
   assert.equal(ui2.input.value, "61298912");
+});
+
+test("comportamiento: la consulta envía el tipo correcto según el modo", async () => {
+  const uiDni = montarFormulario();
+  await cambiarModo(uiDni, "dni");
+  uiDni.input.value = "61298912";
+  await disparar(uiDni.input, "input");
+  await disparar(uiDni.form, "submit");
+  assert.deepEqual(uiDni.llamadas[0], { tipo: "dni", numero: "61298912" });
+
+  const uiRuc = montarFormulario();
+  await cambiarModo(uiRuc, "ruc");
+  uiRuc.input.value = "20123456789";
+  await disparar(uiRuc.input, "input");
+  await disparar(uiRuc.form, "submit");
+  assert.deepEqual(uiRuc.llamadas[0], { tipo: "ruc", numero: "20123456789" });
+
+  const uiAuto = montarFormulario();
+  uiAuto.input.value = "20123456789";
+  await disparar(uiAuto.input, "input");
+  await disparar(uiAuto.form, "submit");
+  assert.deepEqual(uiAuto.llamadas[0], { tipo: "ruc", numero: "20123456789" });
 });
 
 test("comportamiento: limpieza de clases y estados al volver a vacío", async () => {
