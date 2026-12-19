@@ -15,7 +15,8 @@ class ReportRouter:
 
     def handle_post(self, query: dict, payload):
         normalized = payload.get("normalized") if isinstance(payload, dict) else None
-        return self.service.generar_pdf_desde_datos(normalized)
+        semantic_status = payload.get("semantic_status") if isinstance(payload, dict) else None
+        return self.service.generar_pdf_desde_datos(normalized, semantic_status)
 
     def register(self, server) -> None:
         server.add_route("/api/v1/reports/pdf", self.handle_get)

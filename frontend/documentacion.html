@@ -38,6 +38,48 @@
           <span class="inline-code">PROVIDER_*</span> y <span class="inline-code">MAP_*</span>. Si el
           proveedor cambia su formato, ajusta solo esas variables.
         </div>
+
+        <h3 class="docs-subtitle">API local de consulta (POST)</h3>
+        <p class="docs-text">
+          El inspector envía los documentos mediante <span class="inline-code">POST /api/v1/identity/consultar</span>
+          con cuerpo JSON, evitando exponer DNI/RUC en la URL y en los logs. Las rutas
+          <span class="inline-code">GET /api/v1/identity/consultar</span> y
+          <span class="inline-code">GET /api/consultar</span> se conservan solo como compatibilidad heredada.
+        </p>
+        <pre class="doc-code" data-lang="json" data-file="request.json">{
+  "tipo": "dni",
+  "numero": "61298912"
+}</pre>
+        <p class="docs-text">
+          La respuesta incluye <span class="inline-code">status</span>,
+          <span class="inline-code">semantic_status</span> (<span class="inline-code">success</span>,
+          <span class="inline-code">partial</span>, <span class="inline-code">mapping_error</span>,
+          <span class="inline-code">not_found</span>, <span class="inline-code">invalid_request</span>,
+          <span class="inline-code">invalid_response</span>, <span class="inline-code">provider_auth_error</span>,
+          <span class="inline-code">rate_limited</span> o <span class="inline-code">provider_error</span>),
+          <span class="inline-code">requested_at</span> en UTC ISO 8601,
+          <span class="inline-code">timings.provider_ms</span>, <span class="inline-code">timings.luna_ms</span>,
+          <span class="inline-code">normalization</span> (campos mapeados, cobertura y campos faltantes) y los
+          objetos <span class="inline-code">error</span>, <span class="inline-code">raw</span> y
+          <span class="inline-code">normalized</span>.
+        </p>
+        <p class="docs-text">
+          Al iniciar, LUNA valida la configuración y muestra mensajes
+          <span class="inline-code">[CONFIG ERROR]</span> o <span class="inline-code">[CONFIG WARNING]</span>
+          sin imprimir valores secretos. Los logs solo registran método, ruta y código HTTP.
+        </p>
+
+        <h3 class="docs-subtitle">Inspector JSON avanzado</h3>
+        <p class="docs-text">
+          El visor <span class="inline-code">raw-response.json</span> permite buscar claves y valores con
+          contador y resaltado, expandir o colapsar nodos individuales de objetos y arrays, copiar rutas JSON
+          (por ejemplo <span class="inline-code">$.data.persona.nombres</span> o
+          <span class="inline-code">$.telefonos[0]</span>), expandir cadenas largas con
+          <span class="inline-code">Ver más</span>/<span class="inline-code">Ver menos</span>, y conservar el
+          formateo, minificado, numeración de líneas y copiado completo. Las respuestas
+          <span class="inline-code">partial</span> advierten los campos faltantes y los errores controlados
+          nunca exponen excepciones internas.
+        </p>
       </div>
     </section>
 

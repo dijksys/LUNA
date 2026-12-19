@@ -50,9 +50,60 @@ LUNA/
                 └── jsonEditorView.js
 ```
 
-Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos o RUC de 11) → `ConfigurableHttpProvider` (transporte y auth) → `IdentityNormalizer` (aliases y contrato LUNA).
+Flujo de una consulta: `router` → `IdentityService` (valida DNI de 8 dígitos o RUC de 11) → `ConfigurableHttpProvider` (transporte y auth) → `IdentityNormalizer` (aliases y contrato LUNA) → clasificación semántica, métricas y respuesta uniforme.
 
 La interfaz usa un layout dividido en dos columnas iguales (50% / 50%) en escritorio: a la izquierda la búsqueda y el contrato normalizado; a la derecha el visor `raw-response.json` con posición sticky y scroll interno. Por debajo de `960px` colapsa a una sola columna.
+
+## API local de consulta
+
+El frontend consulta mediante `POST /api/v1/identity/consultar` con `Content-Type: application/json` para evitar exponer DNI/RUC en URLs y logs:
+
+```json
+{
+  "tipo": "dni",
+  "numero": "61298912"
+}
+```
+
+Respuesta uniforme (los valores son reales, no simulados):
+
+```json
+{
+  "status": 200,
+  "semantic_status": "success",
+  "provider": "apisperu",
+  "endpoint": "/dni/61298912",
+  "requested_at": "2026-12-19T15:30:25.120Z",
+  "timings": { "provider_ms": 84.42, "luna_ms": 0.83 },
+  "normalization": {
+    "mapped_fields": 5,
+    "total_fields": 7,
+    "coverage_percent": 71.43,
+    "missing_fields": ["apellidoMaterno", "codVerifica"]
+  },
+  "error": null,
+  "raw": {},
+  "normalized": { "tipo": "dni", "fields": {}, "mappings": {} }
+}
+```
+
+- `semantic_status`: `success`, `partial`, `mapping_error`, `not_found`, `invalid_request`, `invalid_response`, `provider_auth_error`, `rate_limited` o `provider_error`.
+- `provider_ms` mide la petición externa completa; `luna_ms` mide solo el procesamiento local (normalización, clasificación y respuesta). `requested_at` es UTC ISO 8601.
+- `normalization` excluye de la cobertura los campos calculados por LUNA (`computed`).
+- Los errores controlados usan `{"error": {"code": "...", "message": "..."}}` y nunca exponen excepciones internas ni secretos.
+- Se conservan temporalmente `GET /api/v1/identity/consultar` y `GET /api/consultar` como rutas heredadas por compatibilidad; el frontend nunca las usa y los logs no registran sus parámetros query.
+
+## Validación de configuración y seguridad
+
+- `AppConfig.validate()` devuelve errores y advertencias estructurados (`[CONFIG ERROR]` / `[CONFIG WARNING]`). Los errores impiden el arranque; las advertencias (por ejemplo token ausente) no bloquean la interfaz local.
+- Se validan `SERVER_PORT` (1–65535), `PROVIDER_TIMEOUT` (0–120 s), `PROVIDER_BASE_URL` HTTP/HTTPS sin credenciales embebidas, paths con `{numero}`, método de autenticación y aliases de mapeo.
+- Los logs solo muestran método, ruta y código HTTP (`[LUNA] POST /api/v1/identity/consultar -> 200`), nunca DNI, RUC, bodies, tokens ni query strings.
+- Los cuerpos POST se limitan a 16 KB (HTTP 413 si se exceden) y deben ser objetos JSON UTF-8 válidos.
+- El servidor mantiene `127.0.0.1` por defecto y advierte si se expone en una interfaz pública.
+
+## Inspector JSON avanzado
+
+El visor `raw-response.json` permite buscar claves y valores (con contador y resaltado), expandir/colapsar nodos individuales de objetos y arrays, copiar rutas JSON (`$.data.persona.nombres`, `$.telefonos[0]`, con corchetes para claves especiales), expandir cadenas largas con `Ver más`/`Ver menos`, alternar formateado/minificado y conservar la numeración de líneas y el copiado completo. Las tablas del contrato truncan valores extensos con las mismas acciones y copian el valor completo.
 
 ## Configuración y ejecución
 
@@ -101,17 +152,17 @@ La interfaz usa un layout dividido en dos columnas iguales (50% / 50%) en escrit
    python3 backend/main.py
    ```
 
-4. Abre <http://127.0.0.1:8000> en el navegador. La API queda en `/api/v1/identity/consultar?tipo=<dni|ruc>&numero=<digitos>` (se conserva el alias `/api/consultar`).
+4. Abre <http://127.0.0.1:8000> en el navegador. La API principal es `POST /api/v1/identity/consultar` con cuerpo JSON `{"tipo":"dni|ruc","numero":"..."}` (las rutas GET anteriores quedan como compatibilidad heredada).
 
 ## Reportes PDF ejecutivos
 
 El módulo `backend/modules/reports/` genera fichas PDF 1.4 ejecutivas con la librería estándar de Python (sin `pip` ni dependencias externas). Transforma el contrato normalizado a etiquetas humanas en español, excluyendo metadatos técnicos del proveedor. El servidor usa `ThreadingHTTPServer` con `daemon_threads` y `allow_reuse_address` para atender peticiones concurrentes y permitir reinicios limpios.
 
-- **Endpoint principal:** `POST /api/v1/reports/pdf` con `Content-Type: application/json` y cuerpo `{"normalized": {...}}`. El frontend reutiliza los datos ya consultados y el servidor genera el PDF sin volver a llamar al proveedor externo.
-- **Fallback compatible:** `GET /api/v1/reports/pdf?tipo=<dni|ruc>&numero=<digitos>` (realiza la consulta al proveedor).
-- **Respuesta exitosa:** `application/pdf` con `Content-Disposition: attachment; filename="reporte-dni-<numero>.pdf"` o `reporte-ruc-<numero>.pdf`.
-- **Errores controlados en JSON:** `400` (datos/parámetros inválidos), `404` (documento no encontrado) y `502` (fallo del proveedor).
-- **Interfaz:** botón `Descargar PDF` en la tarjeta de estado, habilitado solo tras una consulta exitosa y con estados `Generando...`, `Descargado` y `Error al generar`. El PDF incluye encabezado con fecha de emisión, bloque destacado del titular/entidad, tabla de datos sin campos vacíos y pie de página con numeración.
+- **Endpoint principal:** `POST /api/v1/reports/pdf` con `Content-Type: application/json` y cuerpo `{"normalized": {...}, "semantic_status": "success|partial"}`. El frontend reutiliza los datos ya consultados y el servidor genera el PDF sin volver a llamar al proveedor externo.
+- **Fallback compatible:** `GET /api/v1/reports/pdf?tipo=<dni|ruc>&numero=<digitos>` (realiza la consulta al proveedor; ruta heredada).
+- **Respuesta exitosa:** `application/pdf` con `Content-Disposition: attachment; filename="reporte-dni-<numero>.pdf"` o `reporte-ruc-<numero>.pdf`. Las respuestas parciales se etiquetan como «Información parcial»; no se genera PDF para `mapping_error` ni respuestas inválidas.
+- **Errores controlados en JSON:** `400` (datos/parámetros inválidos o mapeo no disponible), `404` (documento no encontrado) y `502` (fallo del proveedor), con `{"error":{"code":"...","message":"..."}}`.
+- **Interfaz:** botón `Descargar PDF` debajo del visor JSON, habilitado tras consultas `success` o `partial` con datos útiles y con estados `Generando...`, `Descargado` y `Error al generar`. El PDF incluye encabezado con fecha de emisión, bloque destacado del titular/entidad, tabla de datos sin campos vacíos y pie de página con numeración.
 - **Conexiones:** respuestas con `HTTP/1.1` y `Connection: close`, manejo de cierres abruptos (`BrokenPipeError`/`ConnectionResetError`) y `204 No Content` para `/favicon.ico`.
 
 ## Adaptar otro proveedor

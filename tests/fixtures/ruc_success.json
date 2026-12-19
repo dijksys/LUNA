@@ -1,0 +1,14 @@
+{
+  "ruc": "20123456789",
+  "razonSocial": "EMPRESA DEMO S.A.C.",
+  "nombreComercial": "DEMO",
+  "estado": "ACTIVO",
+  "condicion": "HABIDO",
+  "direccion": "AV. PERU 123",
+  "departamento": "LIMA",
+  "provincia": "LIMA",
+  "distrito": "LIMA",
+  "ubigeo": "150101",
+  "telefonos": ["999888777", "014445555"],
+  "capital": "10000"
+}

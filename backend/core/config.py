@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
+import math
 import os
 from pathlib import Path
+import urllib.parse
 
 
 DEFAULT_DNI_ALIASES = {
@@ -54,6 +56,10 @@ RUC_ENV_MAP = {
 }
 
 
+class ConfigError(Exception):
+    pass
+
+
 def load_dotenv(filepath: Path) -> None:
     if not filepath.is_file():
         return
@@ -69,10 +75,12 @@ def _parse_map(env_map: dict, defaults: dict) -> dict:
     result = {}
     for canonical, env_name in env_map.items():
         raw = os.getenv(env_name, "").strip()
+        aliases = []
         if raw:
-            aliases = [item.strip() for item in raw.split(",") if item.strip()]
-        else:
-            aliases = []
+            for item in raw.split(","):
+                alias = item.strip()
+                if alias and alias not in aliases:
+                    aliases.append(alias)
         result[canonical] = aliases or list(defaults[canonical])
     return result
 
@@ -97,17 +105,36 @@ class AppConfig:
     app_author_url: str = ""
     app_repo_name: str = ""
     app_repo_url: str = ""
+    parse_errors: list = field(default_factory=list, repr=False)
 
     @classmethod
     def from_env(cls) -> "AppConfig":
+        parse_errors = []
+
+        port_raw = os.getenv("SERVER_PORT", "8000").strip() or "8000"
+        try:
+            server_port = int(port_raw)
+        except ValueError:
+            server_port = 8000
+            parse_errors.append("[CONFIG ERROR] SERVER_PORT debe ser un entero entre 1 y 65535.")
+
+        timeout_raw = os.getenv("PROVIDER_TIMEOUT", "10").strip() or "10"
+        try:
+            provider_timeout = float(timeout_raw)
+        except ValueError:
+            provider_timeout = 10.0
+            parse_errors.append(
+                "[CONFIG ERROR] PROVIDER_TIMEOUT debe ser un número mayor que 0 y menor o igual a 120."
+            )
+
         return cls(
             server_host=os.getenv("SERVER_HOST", "127.0.0.1").strip(),
-            server_port=int(os.getenv("SERVER_PORT", "8000") or "8000"),
+            server_port=server_port,
             provider_name=os.getenv("PROVIDER_NAME", "desconocido").strip() or "desconocido",
             provider_base_url=os.getenv("PROVIDER_BASE_URL", "").strip().rstrip("/"),
             provider_dni_path=os.getenv("PROVIDER_DNI_PATH", "/dni/{numero}").strip(),
             provider_ruc_path=os.getenv("PROVIDER_RUC_PATH", "/ruc/{numero}").strip(),
-            provider_timeout=float(os.getenv("PROVIDER_TIMEOUT", "10") or "10"),
+            provider_timeout=provider_timeout,
             provider_auth_type=os.getenv("PROVIDER_AUTH_TYPE", "bearer").strip().lower(),
             provider_auth_key=os.getenv("PROVIDER_AUTH_KEY", "Authorization").strip(),
             provider_auth_prefix=os.getenv("PROVIDER_AUTH_PREFIX", "Bearer").strip(),
@@ -119,4 +146,86 @@ class AppConfig:
             app_author_url=os.getenv("APP_AUTHOR_URL", "").strip(),
             app_repo_name=os.getenv("APP_REPO_NAME", "").strip(),
             app_repo_url=os.getenv("APP_REPO_URL", "").strip(),
+            parse_errors=list(parse_errors),
         )
+
+    def validate(self) -> tuple[list, list]:
+        errors = list(self.parse_errors)
+        warnings = []
+
+        if not str(self.server_host or "").strip():
+            errors.append("[CONFIG ERROR] SERVER_HOST no puede estar vacío.")
+        elif str(self.server_host).strip().lower() not in ("127.0.0.1", "localhost", "::1"):
+            warnings.append(
+                "[CONFIG WARNING] SERVER_HOST no es local; el servidor escuchará en una interfaz pública."
+            )
+
+        if isinstance(self.server_port, bool) or not isinstance(self.server_port, int) or not 1 <= self.server_port <= 65535:
+            message = "[CONFIG ERROR] SERVER_PORT debe ser un entero entre 1 y 65535."
+            if message not in errors:
+                errors.append(message)
+
+        if self.provider_base_url:
+            parsed = urllib.parse.urlsplit(self.provider_base_url)
+            if (
+                parsed.scheme not in ("http", "https")
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+                or " " in parsed.netloc
+            ):
+                errors.append(
+                    "[CONFIG ERROR] PROVIDER_BASE_URL debe ser una URL HTTP/HTTPS absoluta válida sin credenciales embebidas."
+                )
+        else:
+            warnings.append("[CONFIG WARNING] PROVIDER_BASE_URL no está configurado.")
+
+        for variable, value in (
+            ("PROVIDER_DNI_PATH", self.provider_dni_path),
+            ("PROVIDER_RUC_PATH", self.provider_ruc_path),
+        ):
+            path = str(value or "")
+            if (
+                "{numero}" not in path
+                or any(ch.isspace() for ch in path)
+                or not (path.startswith("/") or path.startswith(("http://", "https://")))
+            ):
+                errors.append(
+                    f"[CONFIG ERROR] {variable} debe ser una ruta válida que contenga el marcador {{numero}}."
+                )
+
+        if (
+            isinstance(self.provider_timeout, bool)
+            or not isinstance(self.provider_timeout, (int, float))
+            or not math.isfinite(self.provider_timeout)
+            or not 0 < self.provider_timeout <= 120
+        ):
+            message = "[CONFIG ERROR] PROVIDER_TIMEOUT debe ser un número mayor que 0 y menor o igual a 120."
+            if message not in errors:
+                errors.append(message)
+
+        if self.provider_auth_type not in ("bearer", "header", "query", "none"):
+            errors.append(
+                "[CONFIG ERROR] PROVIDER_AUTH_TYPE debe ser bearer, header, query o none."
+            )
+        elif self.provider_auth_type != "none":
+            if not str(self.provider_auth_key or "").strip():
+                errors.append(
+                    "[CONFIG ERROR] PROVIDER_AUTH_KEY no puede estar vacío para el método de autenticación seleccionado."
+                )
+            if not self.provider_token or self.provider_token == "tu_token_aqui":
+                warnings.append(
+                    "[CONFIG WARNING] PROVIDER_TOKEN no está configurado; el proveedor puede rechazar las consultas."
+                )
+
+        for name, mapping in (("MAP_DNI_*", self.dni_map), ("MAP_RUC_*", self.ruc_map)):
+            if not isinstance(mapping, dict) or not mapping:
+                errors.append(f"[CONFIG ERROR] {name} no contiene mapeos válidos.")
+                continue
+            for canonical, aliases in mapping.items():
+                if not aliases or not any(str(alias).strip() for alias in aliases):
+                    warnings.append(
+                        f"[CONFIG WARNING] El mapeo de {canonical} en {name} usa los alias predeterminados."
+                    )
+
+        return errors, warnings

@@ -7,7 +7,10 @@ from typing import Any
 class ProviderResponse:
     status: int
     endpoint: str
-    raw: Any
+    raw: Any = None
+    provider_ms: float = 0.0
+    error_code: str | None = None
+    error_message: str | None = None
 
 
 class IdentityProvider(ABC):

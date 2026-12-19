@@ -1,10 +1,15 @@
 import json
+import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from .base import IdentityProvider, ProviderResponse
 from ...core.config import AppConfig
+
+
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 class ConfigurableHttpProvider(IdentityProvider):
@@ -39,24 +44,99 @@ class ConfigurableHttpProvider(IdentityProvider):
 
         return urllib.request.Request(url, headers=headers, method="GET"), path
 
-    def fetch(self, tipo: str, numero: str) -> ProviderResponse:
+    @staticmethod
+    def _read_limited(resp):
+        length_header = resp.headers.get("Content-Length") if getattr(resp, "headers", None) else None
+        if length_header:
+            try:
+                if int(length_header) > MAX_RESPONSE_BYTES:
+                    return None, "Respuesta del proveedor demasiado grande."
+            except ValueError:
+                pass
+        raw = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            return None, "Respuesta del proveedor demasiado grande."
+        return raw, None
+
+    def _fetch(self, tipo: str, numero: str):
         request, endpoint = self._build_request(tipo, numero)
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))
+                raw_bytes, size_error = self._read_limited(resp)
+                if size_error:
+                    return ProviderResponse(
+                        status=502,
+                        endpoint=endpoint,
+                        raw=None,
+                        error_code="invalid_response",
+                        error_message=size_error,
+                    )
+                if not raw_bytes or not raw_bytes.strip():
+                    return ProviderResponse(
+                        status=502,
+                        endpoint=endpoint,
+                        raw=None,
+                        error_code="invalid_response",
+                        error_message="El proveedor devolvió una respuesta vacía.",
+                    )
+                try:
+                    raw = json.loads(raw_bytes.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    return ProviderResponse(
+                        status=502,
+                        endpoint=endpoint,
+                        raw=None,
+                        error_code="invalid_response",
+                        error_message="El proveedor devolvió un JSON inválido.",
+                    )
                 return ProviderResponse(status=resp.status, endpoint=endpoint, raw=raw)
         except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", errors="replace")
             try:
-                raw = json.loads(body)
+                body_bytes = exc.read(MAX_RESPONSE_BYTES + 1)
+                body = body_bytes[:MAX_RESPONSE_BYTES].decode("utf-8", errors="replace")
             except Exception:
-                raw = {"error": body}
+                body = ""
+            try:
+                raw = json.loads(body) if body.strip() else {"error": "Respuesta de error vacía."}
+            except Exception:
+                raw = {"error": "Respuesta de error no JSON."}
             return ProviderResponse(status=exc.code, endpoint=endpoint, raw=raw)
         except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, (socket.timeout, TimeoutError)) or "timed out" in str(reason).lower():
+                return ProviderResponse(
+                    status=502,
+                    endpoint=endpoint,
+                    raw=None,
+                    error_code="provider_timeout",
+                    error_message="El proveedor no respondió dentro del tiempo permitido.",
+                )
             return ProviderResponse(
                 status=502,
                 endpoint=endpoint,
-                raw={"error": f"Error de red: {exc.reason}"},
+                raw=None,
+                error_code="provider_connection_error",
+                error_message="No se pudo conectar con el proveedor.",
             )
-        except Exception as exc:
-            return ProviderResponse(status=502, endpoint=endpoint, raw={"error": str(exc)})
+        except (socket.timeout, TimeoutError):
+            return ProviderResponse(
+                status=502,
+                endpoint=endpoint,
+                raw=None,
+                error_code="provider_timeout",
+                error_message="El proveedor no respondió dentro del tiempo permitido.",
+            )
+        except Exception:
+            return ProviderResponse(
+                status=502,
+                endpoint=endpoint,
+                raw=None,
+                error_code="provider_error",
+                error_message="No se pudo completar la consulta al proveedor.",
+            )
+
+    def fetch(self, tipo: str, numero: str) -> ProviderResponse:
+        started = time.perf_counter()
+        response = self._fetch(tipo, numero)
+        response.provider_ms = round((time.perf_counter() - started) * 1000, 2)
+        return response

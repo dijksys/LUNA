@@ -59,6 +59,8 @@ def build_report_payload(result: dict, emitido_en: datetime | None = None) -> di
     fields = normalized.get("fields") or {}
     now = emitido_en or datetime.now()
     subtitle = f"Emitido el {now:%d/%m/%Y} a las {now:%H:%M}"
+    if result.get("semantic_status") == "partial":
+        subtitle += " · Información parcial"
 
     if tipo == "dni":
         nombre = _clean(fields.get("nombreCompleto"))

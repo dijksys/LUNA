@@ -5,8 +5,14 @@ function crearLinea(className, textContent) {
   return el;
 }
 
-export function renderSummary(container, fields) {
+export function renderSummary(container, fields, normalization = null) {
   container.replaceChildren();
+  container.classList.remove("summary-partial", "summary-error");
+
+  const faltantes = normalization && Array.isArray(normalization.missing_fields)
+    ? normalization.missing_fields
+    : [];
+  const lineaFaltantes = faltantes.length ? `Faltan: ${faltantes.join(", ")}` : "";
 
   if (fields.nombres || fields.nombreCompleto) {
     const nombreFull = fields.nombreCompleto ||
@@ -14,12 +20,13 @@ export function renderSummary(container, fields) {
     const verif = fields.codVerifica != null
       ? `Dígito verificador: ${fields.codVerifica}${fields.codVerificaLetra ? " / " + fields.codVerificaLetra : ""}`
       : "";
+    const sub = [verif, lineaFaltantes].filter(Boolean).join(" · ");
 
     const wrapper = document.createElement("div");
     wrapper.append(
       crearLinea("summary-label", "Persona Natural (RENIEC)"),
       crearLinea("summary-title", nombreFull),
-      crearLinea("summary-sub", verif)
+      crearLinea("summary-sub", sub)
     );
     container.appendChild(wrapper);
     container.classList.remove("hidden");
@@ -27,11 +34,12 @@ export function renderSummary(container, fields) {
   }
 
   if (fields.razonSocial) {
+    const sub = [`${fields.estado || ""} • ${fields.condicion || ""}`, lineaFaltantes].filter(Boolean).join(" · ");
     const wrapper = document.createElement("div");
     wrapper.append(
       crearLinea("summary-label", "Contribuyente (SUNAT)"),
       crearLinea("summary-title", fields.razonSocial),
-      crearLinea("summary-sub", `${fields.estado || ""} • ${fields.condicion || ""}`)
+      crearLinea("summary-sub", sub)
     );
     container.appendChild(wrapper);
     container.classList.remove("hidden");

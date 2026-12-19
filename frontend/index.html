@@ -13,7 +13,7 @@
     <div class="pane-left">
       <section class="card">
         <div class="card-body">
-          <form id="form" class="search-grid">
+          <form id="form" class="search-grid" novalidate>
             <div class="segmented" role="group" aria-label="Tipo de documento">
               <button type="button" data-mode="auto" class="active">Auto</button>
               <button type="button" data-mode="dni">DNI</button>
@@ -27,23 +27,35 @@
                 inputmode="numeric"
                 maxlength="11"
                 placeholder="61298912 o 20123456789"
+                aria-describedby="numero-error counter"
                 autofocus
                 required
               />
               <span id="counter" class="digit-counter">0/8</span>
             </div>
 
-            <button id="btn-submit" class="btn-primary" type="submit">Consultar</button>
+            <button id="btn-submit" class="btn-primary" type="submit" disabled>Consultar</button>
           </form>
+          <div id="numero-error" class="form-error hidden" role="alert" aria-live="polite"></div>
         </div>
       </section>
 
       <div id="resultado-left" class="hidden">
         <section class="card status-card">
-          <div class="endpoint-tag">
-            <span id="provider-badge" class="provider-badge">proveedor</span>
-            <span id="http-badge" class="http-badge http-ok">HTTP 200</span>
-            <span id="endpoint-path">/dni/61298912</span>
+          <div class="status-meta">
+            <div class="endpoint-tag">
+              <span id="provider-badge" class="provider-badge">proveedor</span>
+              <span id="http-badge" class="http-badge http-ok">HTTP —</span>
+              <span id="semantic-badge" class="semantic-badge semantic-neutral">—</span>
+              <span id="endpoint-path">—</span>
+            </div>
+            <div class="query-metrics">
+              <span id="provider-latency">Proveedor —</span>
+              <span class="metric-sep" aria-hidden="true">·</span>
+              <span id="luna-latency">LUNA —</span>
+              <span class="metric-sep" aria-hidden="true">·</span>
+              <time id="requested-at">—</time>
+            </div>
           </div>
         </section>
 
@@ -78,6 +90,19 @@
             </div>
             <span class="editor-tab">raw-response.json</span>
             <span id="json-meta" class="editor-meta">Esperando consulta</span>
+          </div>
+          <div class="json-search" role="search">
+            <input
+              id="json-search"
+              type="search"
+              placeholder="Buscar en JSON"
+              aria-label="Buscar en JSON"
+              aria-controls="editor-body"
+              autocomplete="off"
+              disabled
+            />
+            <span id="json-search-count" class="json-search-count" aria-live="polite"></span>
+            <button id="json-search-clear" type="button" class="json-search-clear hidden" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">×</button>
           </div>
           <div class="json-controls">
             <button id="btn-format" type="button" class="json-btn" disabled>Formateado</button>

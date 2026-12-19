@@ -79,3 +79,25 @@ class IdentityNormalizer:
             "fields": fields,
             "mappings": mappings,
         }
+
+    def coverage(self, tipo: str, normalized: dict) -> dict:
+        fields = normalized.get("fields") or {}
+        mappings = normalized.get("mappings") or {}
+        field_map = self.maps[tipo]
+        total = len(field_map)
+        mapped = 0
+        missing = []
+        for canonical in field_map:
+            origin = mappings.get(canonical)
+            supplied = origin not in (None, "computed") and not _is_empty(fields.get(canonical))
+            if supplied:
+                mapped += 1
+            else:
+                missing.append(canonical)
+        percent = round((mapped / total) * 100, 2) if total else 0.0
+        return {
+            "mapped_fields": mapped,
+            "total_fields": total,
+            "coverage_percent": percent,
+            "missing_fields": missing,
+        }

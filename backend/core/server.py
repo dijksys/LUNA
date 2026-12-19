@@ -10,6 +10,12 @@ MIME_TYPES = {
     ".js": "application/javascript; charset=utf-8",
 }
 
+MAX_POST_BODY = 16 * 1024
+
+
+def error_payload(code: str, message: str) -> dict:
+    return {"error": {"code": code, "message": message}}
+
 
 class LunaRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -28,6 +34,12 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self._write_body(raw)
+
+    def _send_error_json(self, status: int, code: str, message: str) -> None:
+        self._send_json(status, error_payload(code, message))
+
+    def _send_internal_error(self) -> None:
+        self._send_error_json(500, "internal_error", "Se produjo un error interno al procesar la solicitud.")
 
     def _send_binary(self, status: int, raw: bytes, headers: dict | None = None) -> None:
         hdrs = dict(headers or {})
@@ -90,7 +102,8 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
             try:
                 self._send_route_result(routes[path](query))
             except Exception as exc:
-                self._send_json(500, {"status": 500, "error": str(exc)})
+                print(f"[LUNA] internal error: {type(exc).__name__}", flush=True)
+                self._send_internal_error()
             return
 
         if path == "/":
@@ -109,36 +122,62 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
         routes_post = self.server.routes_post
 
         if path not in routes_post:
-            self._send_json(404, {"status": 404, "error": "Ruta no encontrada."})
+            self._send_error_json(404, "not_found", "Ruta no encontrada.")
             return
 
+        raw_length = self.headers.get("Content-Length")
         try:
-            length = int(self.headers.get("Content-Length", "0") or "0")
-        except ValueError:
-            self._send_json(400, {"status": 400, "error": "Content-Length inválido."})
+            length = int(raw_length) if raw_length is not None else 0
+        except (TypeError, ValueError):
+            self._send_error_json(400, "invalid_content_length", "Content-Length inválido.")
             return
         if length < 0:
-            self._send_json(400, {"status": 400, "error": "Content-Length inválido."})
+            self._send_error_json(400, "invalid_content_length", "Content-Length inválido.")
+            return
+        if length > MAX_POST_BODY:
+            self._send_error_json(413, "payload_too_large", "El cuerpo de la solicitud excede el límite permitido.")
             return
 
         try:
             raw_body = self.rfile.read(length) if length else b""
-            payload = json.loads(raw_body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self._send_json(400, {"status": 400, "error": "JSON inválido."})
+        except Exception:
+            self._send_error_json(400, "invalid_body", "No se pudo leer el cuerpo de la solicitud.")
+            return
+
+        try:
+            text_body = raw_body.decode("utf-8")
+        except UnicodeDecodeError:
+            self._send_error_json(400, "invalid_encoding", "El cuerpo debe estar codificado en UTF-8.")
+            return
+
+        try:
+            payload = json.loads(text_body)
+        except json.JSONDecodeError:
+            self._send_error_json(400, "invalid_json", "El cuerpo de la solicitud no es un JSON válido.")
+            return
+
+        if not isinstance(payload, dict):
+            self._send_error_json(400, "invalid_payload", "El cuerpo JSON debe ser un objeto.")
             return
 
         query = urllib.parse.parse_qs(parsed.query)
         try:
             self._send_route_result(routes_post[path](query, payload))
         except Exception as exc:
-            self._send_json(500, {"status": 500, "error": str(exc)})
+            print(f"[LUNA] internal error: {type(exc).__name__}", flush=True)
+            self._send_internal_error()
 
     def log_message(self, format, *args) -> None:
         requestline = str(args[0]) if args else ""
-        if "/api/" in requestline:
+        parts = requestline.split()
+        if len(parts) < 2:
+            return
+        method = parts[0].upper()
+        target = parts[1]
+        path = urllib.parse.urlsplit(target).path
+        if "/api/" in path:
             code = args[1] if len(args) > 1 else "-"
-            print(f"[LUNA] {requestline} -> {code}", flush=True)
+            print(f"[LUNA] {method} {path} -> {code}", flush=True)
 
 
 class HttpServer(ThreadingHTTPServer):

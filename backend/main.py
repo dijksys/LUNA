@@ -5,7 +5,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from backend.core.config import AppConfig, load_dotenv
+from backend.core.config import AppConfig, ConfigError, load_dotenv
 from backend.core.server import HttpServer
 from backend.modules.identity.contracts import IdentityNormalizer
 from backend.modules.identity.router import IdentityRouter
@@ -19,6 +19,12 @@ def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
     if config is None:
         load_dotenv(BASE_DIR / ".env")
         config = AppConfig.from_env()
+
+    errors, warnings = config.validate()
+    for warning in warnings:
+        print(warning)
+    if errors:
+        raise ConfigError("\n".join(errors))
 
     provider = ConfigurableHttpProvider(config)
     normalizer = IdentityNormalizer(config)
@@ -41,9 +47,13 @@ def create_app(config: AppConfig | None = None) -> tuple[HttpServer, AppConfig]:
 
 
 def main() -> None:
-    server, config = create_app()
-    if not config.provider_token or config.provider_token == "tu_token_aqui":
-        print("[!] Advertencia: PROVIDER_TOKEN no está configurado en .env.")
+    try:
+        server, config = create_app()
+    except ConfigError as exc:
+        for line in str(exc).splitlines():
+            print(line)
+        raise SystemExit(1)
+
     print(
         f"Inspector LUNA listo en: http://{config.server_host}:{config.server_port} "
         f"-> {config.provider_name} ({config.provider_base_url})"
