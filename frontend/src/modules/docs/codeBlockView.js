@@ -50,15 +50,20 @@ function resaltarJson(linea) {
   return resultado;
 }
 
+function resaltarText(linea) {
+  return escaparHtml(linea);
+}
+
 export function createCodeBlockView(preElement) {
   const raw = preElement.textContent.replace(/\r\n/g, "\n").replace(/^\n/, "").replace(/\n$/, "");
   const lang = (preElement.dataset.lang || "env").toLowerCase();
+  const esTexto = lang === "text" || lang === "plaintext";
   const filename = preElement.dataset.file || (lang === "json" ? "response.json" : ".env");
   const lineas = raw.split("\n");
-  const resaltador = lang === "json" ? resaltarJson : resaltarEnv;
+  const resaltador = lang === "json" ? resaltarJson : esTexto ? resaltarText : resaltarEnv;
 
   const container = document.createElement("div");
-  container.className = "mac-code";
+  container.className = esTexto ? "mac-code mac-code-text" : "mac-code";
 
   const titlebar = document.createElement("div");
   titlebar.className = "mac-code-titlebar";

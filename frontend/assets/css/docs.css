@@ -57,22 +57,7 @@
   line-height: 1.6;
 }
 .docs-list li { margin-bottom: 0.3rem; }
-.docs-flow {
-  display: block;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  line-height: 1.7;
-  color: var(--text);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-.mac-flow-body { padding: 0.9rem 1rem; }
-.mac-flow-body .docs-flow { white-space: pre; }
+
 .docs-callout {
   padding: 0.75rem 0.9rem;
   border: 1px solid #dbeafe;
@@ -270,6 +255,24 @@
 }
 .code-content { white-space: pre; }
 
+/* Plain-text editor window (architecture flow) */
+.mac-code-text .mac-code-body { padding: 0.7rem 0; }
+.mac-code-text .code-line { align-items: stretch; }
+.mac-code-text .code-gutter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  padding: 0 0.7rem;
+  background: #f8fafc;
+  border-right: 1px solid var(--border);
+}
+.mac-code-text .code-content {
+  display: block;
+  padding-left: 0.85rem;
+  line-height: inherit;
+}
+
 /* Reuse the macOS window chrome for documentation tables */
 .mac-table-window .mac-table-body {
   padding: 0;
@@ -302,5 +305,6 @@
   .mac-code-titlebar { padding: 0.55rem 0.75rem; }
   .mac-code-body { font-size: 0.76rem; max-height: 60vh; }
   .mac-table-window .mac-table-body { max-height: none; font-size: 0.84rem; }
-  .mac-flow-body { padding: 0.75rem 0.85rem; }
+  .mac-code-text .code-gutter { min-width: 2.4rem; padding: 0 0.5rem; }
+  .mac-code-text .code-content { padding-left: 0.65rem; }
 }

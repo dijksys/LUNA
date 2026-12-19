@@ -24,25 +24,11 @@
           de datos propio. No se edita código Python ni JavaScript para cambiar de proveedor: todo el
           comportamiento se controla desde el archivo <span class="inline-code">.env</span>.
         </p>
-        <div class="mac-code mac-flow-window">
-          <div class="mac-code-titlebar">
-            <div class="mac-code-title-left">
-              <div class="window-controls" aria-hidden="true">
-                <span class="wc-red"></span>
-                <span class="wc-yellow"></span>
-                <span class="wc-green"></span>
-              </div>
-              <span class="mac-code-tab">arquitectura</span>
-              <span class="mac-code-meta">flujo agnóstico de proveedores</span>
-            </div>
-          </div>
-          <div class="mac-code-body mac-flow-body">
-            <div class="docs-flow">
-              Frontend → /api/v1/identity/consultar → ConfigurableHttpProvider (.env)<br />
-              → IdentityNormalizer (MAP_*) → Contrato LUNA + PDF ejecutivo
-            </div>
-          </div>
-        </div>
+        <pre class="doc-code" data-lang="text" data-file="arquitectura.flow">Frontend
+  → /api/v1/identity/consultar
+  → ConfigurableHttpProvider (.env)
+  → IdentityNormalizer (MAP_*)
+  → Contrato LUNA + PDF ejecutivo</pre>
         <p class="docs-text">
           Antes de probar una configuración nueva, guarda los cambios en <span class="inline-code">.env</span>
           y reinicia el servidor con <span class="inline-code">python3 -m backend.main</span>.
