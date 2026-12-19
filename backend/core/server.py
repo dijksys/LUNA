@@ -26,10 +26,15 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def _send_json(self, status: int, body: dict) -> None:
+    def _send_json(self, status: int, body: dict, headers: dict | None = None) -> None:
         raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        hdrs = dict(headers or {})
+        content_type = hdrs.pop("Content-Type", "application/json; charset=utf-8")
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
+        for key, value in hdrs.items():
+            if key.lower() != "content-length":
+                self.send_header(key, value)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Connection", "close")
         self.end_headers()
@@ -86,7 +91,7 @@ class LunaRequestHandler(BaseHTTPRequestHandler):
         if isinstance(body, (bytes, bytearray)):
             self._send_binary(status, bytes(body), headers)
         else:
-            self._send_json(status, body)
+            self._send_json(status, body, headers)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)

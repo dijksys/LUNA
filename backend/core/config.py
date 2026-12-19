@@ -99,6 +99,8 @@ class AppConfig:
     provider_auth_prefix: str = "Bearer"
     provider_token: str = ""
     provider_data_root: str = ""
+    provider_max_concurrent_requests: int = 4
+    provider_health_path: str = ""
     dni_map: dict = field(default_factory=lambda: dict(DEFAULT_DNI_ALIASES))
     ruc_map: dict = field(default_factory=lambda: dict(DEFAULT_RUC_ALIASES))
     app_author_name: str = ""
@@ -127,6 +129,15 @@ class AppConfig:
                 "[CONFIG ERROR] PROVIDER_TIMEOUT debe ser un número mayor que 0 y menor o igual a 120."
             )
 
+        concurrency_raw = os.getenv("PROVIDER_MAX_CONCURRENT_REQUESTS", "4").strip() or "4"
+        try:
+            max_concurrent = int(concurrency_raw)
+        except ValueError:
+            max_concurrent = 4
+            parse_errors.append(
+                "[CONFIG ERROR] PROVIDER_MAX_CONCURRENT_REQUESTS debe ser un entero entre 1 y 16."
+            )
+
         return cls(
             server_host=os.getenv("SERVER_HOST", "127.0.0.1").strip(),
             server_port=server_port,
@@ -140,6 +151,8 @@ class AppConfig:
             provider_auth_prefix=os.getenv("PROVIDER_AUTH_PREFIX", "Bearer").strip(),
             provider_token=os.getenv("PROVIDER_TOKEN", "").strip(),
             provider_data_root=os.getenv("PROVIDER_DATA_ROOT", "").strip(),
+            provider_max_concurrent_requests=max_concurrent,
+            provider_health_path=os.getenv("PROVIDER_HEALTH_PATH", "").strip(),
             dni_map=_parse_map(DNI_ENV_MAP, DEFAULT_DNI_ALIASES),
             ruc_map=_parse_map(RUC_ENV_MAP, DEFAULT_RUC_ALIASES),
             app_author_name=os.getenv("APP_AUTHOR_NAME", "").strip(),
@@ -203,6 +216,29 @@ class AppConfig:
             message = "[CONFIG ERROR] PROVIDER_TIMEOUT debe ser un número mayor que 0 y menor o igual a 120."
             if message not in errors:
                 errors.append(message)
+
+        if (
+            isinstance(self.provider_max_concurrent_requests, bool)
+            or not isinstance(self.provider_max_concurrent_requests, int)
+            or not 1 <= self.provider_max_concurrent_requests <= 16
+        ):
+            message = "[CONFIG ERROR] PROVIDER_MAX_CONCURRENT_REQUESTS debe ser un entero entre 1 y 16."
+            if message not in errors:
+                errors.append(message)
+
+        health_path = str(self.provider_health_path or "")
+        if health_path and (
+            any(ch.isspace() for ch in health_path)
+            or not health_path.startswith("/")
+            or health_path.startswith("//")
+            or "://" in health_path
+            or "{numero}" in health_path
+            or "?" in health_path
+            or "#" in health_path
+        ):
+            errors.append(
+                "[CONFIG ERROR] PROVIDER_HEALTH_PATH debe ser una ruta relativa válida sin {numero} ni credenciales."
+            )
 
         if self.provider_auth_type not in ("bearer", "header", "query", "none"):
             errors.append(

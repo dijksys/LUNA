@@ -39,6 +39,10 @@
             <button id="btn-submit" class="btn-primary" type="submit" disabled>Consultar</button>
           </form>
           <div id="numero-error" class="validation-message is-empty" role="status" aria-live="polite" aria-atomic="true">Introduce tu DNI (8 dígitos) o RUC (11 dígitos).</div>
+          <div class="provider-diagnostic">
+            <button id="btn-check-provider" type="button" class="btn-ghost btn-diagnostic">Probar proveedor</button>
+            <span id="provider-diagnostic-status" class="diagnostic-status is-muted" role="status" aria-live="polite">Sin comprobar</span>
+          </div>
         </div>
       </section>
 
@@ -58,6 +62,7 @@
               <span class="metric-sep" aria-hidden="true">·</span>
               <time id="requested-at">—</time>
             </div>
+            <div id="stale-notice" class="stale-notice hidden" role="status" aria-live="polite">Resultado anterior · El documento ha cambiado.</div>
           </div>
         </section>
 
@@ -109,6 +114,7 @@
           <div class="json-controls">
             <button id="btn-format" type="button" class="json-btn" disabled>Formateado</button>
             <button id="btn-collapse" type="button" class="json-btn" aria-expanded="true" disabled>Colapsar</button>
+            <button id="btn-privacy-raw" type="button" class="json-btn" aria-pressed="false" title="Oculta visualmente los valores sensibles en pantalla y al copiar" disabled>Ocultar datos</button>
             <button id="btn-copy-raw" type="button" class="json-btn" disabled>Copiar</button>
           </div>
         </div>

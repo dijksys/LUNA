@@ -77,6 +77,36 @@
 .validation-message.is-incomplete { color: #475569; }
 .validation-message.is-valid { color: var(--ok-text); }
 .validation-message.is-error { color: var(--err-text); }
+.stale-notice {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.stale-notice.hidden { display: none; }
+.provider-diagnostic {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.btn-diagnostic {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.74rem;
+}
+.diagnostic-status {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.diagnostic-status.is-ok { color: var(--ok-text); }
+.diagnostic-status.is-error { color: var(--err-text); }
+.diagnostic-status.is-warn { color: var(--warn-text); }
+.diagnostic-status.is-muted { color: var(--text-muted); }
 
 /* Search Bar */
 .search-grid {
@@ -225,6 +255,7 @@
 .semantic-success { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
 .semantic-partial,
 .semantic-rate_limited,
+.semantic-provider_busy,
 .semantic-mapping_error { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
 .semantic-invalid_request,
 .semantic-provider_auth_error,

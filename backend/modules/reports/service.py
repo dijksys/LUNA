@@ -32,6 +32,7 @@ class ReportService:
             "not_found",
             "provider_auth_error",
             "rate_limited",
+            "provider_busy",
             "provider_error",
         ):
             return 400, _error(
@@ -57,6 +58,11 @@ class ReportService:
             return 400, _error("invalid_request", "Solicitud inválida: verifica el tipo y número de documento.")
         if semantic == "not_found":
             return 404, _error("not_found", "No se encontró información para el documento consultado.")
+        if semantic == "provider_busy":
+            return 503, _error(
+                "provider_busy",
+                "LUNA está procesando otras consultas. Inténtalo nuevamente en unos segundos.",
+            )
         if semantic == "mapping_error":
             return 400, _error(
                 "report_not_available",

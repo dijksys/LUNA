@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
+import re
+import threading
 import time
+import urllib.parse
 
 from ..providers.base import IdentityProvider
 from .contracts import IdentityNormalizer, _is_empty
@@ -14,9 +17,27 @@ ERROR_MESSAGES = {
     "provider_timeout": "El proveedor no respondió dentro del tiempo permitido.",
     "provider_connection_error": "No se pudo conectar con el proveedor.",
     "provider_http_error": "El proveedor respondió con un error.",
+    "provider_busy": "LUNA está procesando otras consultas. Inténtalo nuevamente en unos segundos.",
     "invalid_response": "La respuesta del proveedor no es válida.",
     "mapping_error": "La respuesta del proveedor no contiene campos reconocibles con los alias configurados.",
 }
+
+
+def sanitize_endpoint(endpoint: str) -> str:
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        return ""
+    parsed = urllib.parse.urlsplit(endpoint)
+
+    def _mask_digits(match):
+        digits = match.group(0)
+        if len(digits) <= 4:
+            return "•" * len(digits)
+        return "•" * (len(digits) - 4) + digits[-4:]
+
+    path = re.sub(r"\d{6,}", _mask_digits, parsed.path or "")
+    if parsed.query:
+        return f"{path}?••••"
+    return path
 
 
 def _utc_now_iso() -> str:
@@ -28,9 +49,19 @@ def _error(code: str, message: str | None = None) -> dict:
 
 
 class IdentityService:
-    def __init__(self, provider: IdentityProvider, normalizer: IdentityNormalizer) -> None:
+    def __init__(
+        self,
+        provider: IdentityProvider,
+        normalizer: IdentityNormalizer,
+        max_concurrent_requests: int = 4,
+    ) -> None:
         self.provider = provider
         self.normalizer = normalizer
+        try:
+            limit = int(max_concurrent_requests)
+        except (TypeError, ValueError):
+            limit = 4
+        self._semaphore = threading.BoundedSemaphore(max(1, limit))
 
     @staticmethod
     def _validar(tipo: str, numero: str) -> str:
@@ -72,17 +103,36 @@ class IdentityService:
             response["error"] = _error("invalid_request", error_message)
             return self._finalize(response, luna_started)
 
-        resp = self.provider.fetch(tipo, numero)
+        if not self._semaphore.acquire(blocking=False):
+            response = self._base_response(503, "provider_busy", "", requested_at)
+            response["error"] = _error("provider_busy")
+            return self._finalize(response, luna_started)
+
+        provider_failed = False
+        resp = None
+        try:
+            resp = self.provider.fetch(tipo, numero)
+        except Exception:
+            provider_failed = True
+        finally:
+            self._semaphore.release()
+
         luna_started = time.perf_counter()
+        if provider_failed or resp is None:
+            response = self._base_response(502, "provider_error", "", requested_at)
+            response["error"] = _error("provider_error")
+            return self._finalize(response, luna_started)
+
+        endpoint_safe = sanitize_endpoint(resp.endpoint or "")
         status = resp.status if isinstance(resp.status, int) and 100 <= resp.status <= 599 else 502
         provider_ms = float(resp.provider_ms or 0.0)
 
-        response = self._base_response(status, "provider_error", resp.endpoint or "", requested_at)
+        response = self._base_response(status, "provider_error", endpoint_safe, requested_at)
         response["timings"]["provider_ms"] = round(max(0.0, provider_ms), 2)
 
         if resp.error_code:
             semantic = "invalid_response" if resp.error_code == "invalid_response" else "provider_error"
-            response = self._base_response(status, semantic, resp.endpoint or "", requested_at)
+            response = self._base_response(status, semantic, endpoint_safe, requested_at)
             response["timings"]["provider_ms"] = round(max(0.0, provider_ms), 2)
             response["raw"] = resp.raw
             response["error"] = _error(resp.error_code, resp.error_message)
@@ -113,7 +163,7 @@ class IdentityService:
             return self._finalize(response, luna_started)
 
         if resp.raw is None or not isinstance(resp.raw, dict) or not resp.raw:
-            response = self._base_response(502, "invalid_response", resp.endpoint or "", requested_at)
+            response = self._base_response(502, "invalid_response", endpoint_safe, requested_at)
             response["timings"]["provider_ms"] = round(max(0.0, provider_ms), 2)
             response["error"] = _error("invalid_response")
             return self._finalize(response, luna_started)

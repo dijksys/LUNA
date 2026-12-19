@@ -204,6 +204,17 @@ tr:focus-within .copy-mini,
 }
 .json-search-clear:hover { color: var(--text); border-color: var(--border-strong); }
 .json-search-clear.hidden { display: none; }
+.json-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.editor-pending {
+  padding: 0.5rem 1rem;
+  color: #64748b;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
 .json-controls {
   display: flex;
   align-items: center;

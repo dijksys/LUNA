@@ -110,6 +110,27 @@ class ConfigValidationTests(unittest.TestCase):
         self.assertEqual(config.app_repo_name, "")
         self.assertEqual(config.app_repo_url, "")
 
+    def test_max_concurrent_requests_default_and_validation(self):
+        config = config_from()
+        self.assertEqual(config.provider_max_concurrent_requests, 4)
+        self.assertEqual(config.validate()[0], [])
+
+        config = config_from(PROVIDER_MAX_CONCURRENT_REQUESTS="")
+        self.assertEqual(config.provider_max_concurrent_requests, 4)
+
+        for value in ("0", "17", "abc", "-1"):
+            config = config_from(PROVIDER_MAX_CONCURRENT_REQUESTS=value)
+            errors, _ = config.validate()
+            self.assertTrue(any("PROVIDER_MAX_CONCURRENT_REQUESTS" in e for e in errors), value)
+
+    def test_provider_health_path_validation(self):
+        config = config_from(PROVIDER_HEALTH_PATH="/health")
+        self.assertEqual(config.validate()[0], [])
+        for value in ("health", "//evil.com/health", "https://example.com/health", "/health?token=x", "/dni/{numero}"):
+            config = config_from(PROVIDER_HEALTH_PATH=value)
+            errors, _ = config.validate()
+            self.assertTrue(any("PROVIDER_HEALTH_PATH" in e for e in errors), value)
+
     def test_default_host_is_localhost(self):
         env = dict(BASE_ENV)
         env.pop("SERVER_HOST")

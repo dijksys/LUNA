@@ -7,7 +7,19 @@ import {
   initSearchForm,
 } from "../../frontend/src/modules/search/searchForm.js";
 import { buildJsonPath } from "../../frontend/src/modules/inspector/jsonPath.js";
-import { buscarCoincidencias } from "../../frontend/src/modules/inspector/jsonEditorView.js";
+import {
+  buscarCoincidencias,
+  buscarEnIndice,
+  construirIndice,
+  calcularColapsadosIniciales,
+  esClaveSensible,
+  enmascararDatos,
+  serializarJson,
+  MAX_SEARCH_MATCHES,
+  SEARCH_DEBOUNCE_MS,
+} from "../../frontend/src/modules/inspector/jsonEditorView.js";
+import { SEMANTIC_VALIDOS, evaluarVigencia } from "../../frontend/src/modules/inspector/resultState.js";
+import { probarProveedor, interpretarDiagnostico } from "../../frontend/src/services/diagnosticsApi.js";
 import { copyText } from "../../frontend/src/services/clipboard.js";
 
 function crearClassList() {
@@ -117,7 +129,7 @@ test("validación: estados vacío, incompleto, válido e inválido", () => {
     assert.equal(dni.valid, false);
     assert.equal(dni.state, "incomplete");
     assert.equal(dni.remaining, 8 - len);
-    assert.match(dni.message, new RegExp(`Te faltan ${8 - len} dígitos? para completar el DNI\\.`));
+    assert.match(dni.message, new RegExp(`Te (?:falta|faltan) ${8 - len} dígitos? para completar el DNI\\.`));
 
     const auto = validarDocumento("auto", numero);
     assert.equal(auto.valid, false);
@@ -144,7 +156,7 @@ test("validación: estados vacío, incompleto, válido e inválido", () => {
     assert.equal(ruc.valid, false);
     assert.equal(ruc.state, "incomplete");
     assert.equal(ruc.remaining, 11 - len);
-    assert.match(ruc.message, new RegExp(`Te faltan ${11 - len} dígitos? para completar el RUC\\.`));
+    assert.match(ruc.message, new RegExp(`Te (?:falta|faltan) ${11 - len} dígitos? para completar el RUC\\.`));
   }
 
   const rucValido = validarDocumento("ruc", "20123456789");
@@ -489,6 +501,196 @@ test("búsqueda JSON insensible a mayúsculas en claves y valores anidados", () 
 
   const sinResultados = buscarCoincidencias(raw, "inexistente");
   assert.equal(sinResultados.count, 0);
+});
+
+test("correcciones: singular/plural y correspondencia de clases CSS", async () => {
+  assert.equal(
+    validarDocumento("dni", "1234567").message,
+    "Te falta 1 dígito para completar el DNI."
+  );
+  assert.equal(
+    validarDocumento("dni", "123456").message,
+    "Te faltan 2 dígitos para completar el DNI."
+  );
+  const ui = montarFormulario();
+  await cambiarModo(ui, "dni");
+  ui.input.value = "61298912";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.classList.contains("input-state-valid"), true);
+  assert.equal(ui.errorElement.classList.contains("is-valid"), true);
+  assert.equal(ui.errorElement.classList.contains("is-error"), false);
+
+  ui.input.value = "612989121";
+  ui.input.maxLength = 8;
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.value, "61298912");
+  await cambiarModo(ui, "ruc");
+  ui.input.value = "20123456789";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.classList.contains("input-state-valid"), true);
+  assert.equal(ui.errorElement.classList.contains("is-valid"), true);
+
+  ui.input.value = "";
+  await disparar(ui.input, "input");
+  assert.equal(ui.input.classList.contains("input-state-valid"), false);
+  assert.equal(ui.errorElement.classList.contains("is-valid"), false);
+  assert.equal(ui.errorElement.classList.contains("is-empty"), true);
+});
+
+test("comportamiento: onDocumentChange informa cambios de documento y modo", async () => {
+  const cambios = [];
+  const form = crearElemento();
+  const input = crearElemento();
+  const counter = crearElemento();
+  const modeSelect = crearElemento({ value: "auto" });
+  const submitButton = crearElemento();
+  const errorElement = crearElemento();
+  initSearchForm({
+    form,
+    input,
+    counter,
+    modeSelect,
+    submitButton,
+    onSearch: async () => {},
+    onDocumentChange: (cambio) => cambios.push(cambio),
+    errorElement,
+  });
+  assert.equal(cambios.length, 0);
+  input.value = "61298912";
+  await disparar(input, "input");
+  assert.equal(cambios.length, 1);
+  assert.deepEqual(cambios[0], {
+    modo: "auto",
+    tipo: "dni",
+    numero: "61298912",
+    valid: true,
+    state: "valid",
+  });
+  modeSelect.value = "ruc";
+  await disparar(modeSelect, "change");
+  assert.equal(cambios.length, 2);
+  assert.equal(cambios[1].modo, "ruc");
+  assert.equal(cambios[1].valid, false);
+});
+
+test("resultados obsoletos: vigencia y estado provider_busy", () => {
+  const mostrada = { tipo: "dni", numero: "61298912", semantic_status: "success", requestId: 1 };
+  assert.equal(evaluarVigencia(mostrada, { tipo: "dni", numero: "61298912", valid: true }), true);
+  assert.equal(evaluarVigencia(mostrada, { tipo: "dni", numero: "61298913", valid: true }), false);
+  assert.equal(evaluarVigencia(mostrada, { tipo: "dni", numero: "61298912", valid: false }), false);
+  assert.equal(evaluarVigencia(mostrada, { tipo: "ruc", numero: "61298912", valid: true }), false);
+  assert.equal(evaluarVigencia(null, { tipo: "dni", numero: "61298912", valid: true }), false);
+  assert.equal(SEMANTIC_VALIDOS.has("provider_busy"), true);
+});
+
+test("privacidad JSON: claves sensibles, enmascarado y copiado", () => {
+  const raw = {
+    data: {
+      persona: {
+        dni: "61298912",
+        numeroDocumento: "61298912",
+        document_number: "61298912",
+        nombres: "JUAN PEREZ",
+        apellido_paterno: "PEREZ",
+        nombreCompleto: "JUAN PEREZ",
+        correoElectronico: "juan@example.com",
+        telefonos: ["999111222", "988777666"],
+        direccion: { calle: "Av. Peru 123", ciudad: "Lima" },
+        codigoInterno: "TEC-001",
+      },
+    },
+    success: true,
+  };
+  for (const key of ["dni", "ruc", "numeroDocumento", "document_number", "nombres", "apellido_paterno", "nombreCompleto", "correo_electronico", "telefono", "direccion", "fechaNacimiento"]) {
+    assert.equal(esClaveSensible(key), true, key);
+  }
+  assert.equal(esClaveSensible("success"), false);
+  assert.equal(esClaveSensible("codigoInterno"), false);
+  assert.equal(esClaveSensible("status"), false);
+
+  const copia = enmascararDatos(raw);
+  assert.notEqual(copia, raw);
+  assert.equal(raw.data.persona.dni, "61298912");
+  assert.equal(copia.data.persona.dni, "••••••");
+  assert.equal(copia.data.persona.numeroDocumento, "••••••");
+  assert.equal(copia.data.persona.document_number, "••••••");
+  assert.equal(copia.data.persona.nombres, "••••••");
+  assert.equal(copia.data.persona.telefonos[0], "••••••");
+  assert.equal(copia.data.persona.direccion.calle, "••••••");
+  assert.equal(copia.data.persona.codigoInterno, "TEC-001");
+  assert.equal(copia.success, true);
+  assert.deepEqual(raw.data.persona.telefonos, ["999111222", "988777666"]);
+
+  const normal = serializarJson(raw, { minificado: true, privacidad: false });
+  const privado = serializarJson(raw, { minificado: true, privacidad: true });
+  assert.match(normal, /61298912/);
+  assert.doesNotMatch(privado, /61298912/);
+  assert.match(privado, /••••••/);
+});
+
+test("privacidad JSON: búsqueda compatible sin filtrar valores ocultos", () => {
+  const raw = { persona: { dni: "61298912", nombres: "JUAN PEREZ" }, codigo: "ABC-123" };
+  const indice = construirIndice(raw);
+  const oculto = buscarEnIndice(indice, "61298912", { privacidad: true });
+  assert.equal(oculto.count, 0);
+  const clave = buscarEnIndice(indice, "dni", { privacidad: true });
+  assert.equal(clave.count, 1);
+  assert.ok(clave.matches.has(JSON.stringify(["persona", "dni"])));
+  assert.ok(clave.ancestors.has(JSON.stringify(["persona"])));
+  const publico = buscarEnIndice(indice, "61298912", { privacidad: false });
+  assert.equal(publico.count, 1);
+  const normal = buscarEnIndice(indice, "ABC-123", { privacidad: true });
+  assert.equal(normal.count, 1);
+});
+
+test("rendimiento JSON: índice iterativo y límites en estructuras grandes", () => {
+  const grande = { items: Array.from({ length: 10000 }, (_, i) => ({ id: i, valor: `v-${i}` })) };
+  const inicio = Date.now();
+  const indice = construirIndice(grande);
+  assert.ok(indice.length > 0);
+  assert.ok(indice.length <= 50000);
+  const pocos = buscarEnIndice(indice, "v-9999");
+  assert.ok(pocos.count >= 1);
+  const muchos = buscarEnIndice(construirIndice(Array.from({ length: 500 }, () => "coincide")), "coincide");
+  assert.equal(muchos.count, MAX_SEARCH_MATCHES);
+  assert.equal(muchos.truncated, true);
+
+  const colapsados = calcularColapsadosIniciales(grande);
+  assert.equal(colapsados.has(JSON.stringify(["items"])), true);
+  assert.equal(colapsados.has(JSON.stringify([])), false);
+  let profundo = { valor: 1 };
+  for (let i = 0; i < 50; i += 1) profundo = { hijo: profundo };
+  const indiceProfundo = construirIndice(profundo);
+  assert.ok(indiceProfundo.length > 0);
+  assert.equal(buscarEnIndice(indiceProfundo, "valor").count, 1);
+  const transcurrido = Date.now() - inicio;
+  assert.ok(transcurrido < 5000);
+  assert.ok(SEARCH_DEBOUNCE_MS >= 150 && SEARCH_DEBOUNCE_MS <= 200);
+});
+
+test("diagnóstico proveedor: servicio y estados", async () => {
+  assert.deepEqual(interpretarDiagnostico({ status: "not_configured" }), {
+    clase: "is-muted",
+    texto: "Sin configurar",
+  });
+  assert.equal(interpretarDiagnostico({ status: "ok", latency_ms: 83.24 }).texto, "Conectado · 83.24 ms");
+  assert.equal(interpretarDiagnostico({ status: "authentication_rejected" }).texto, "Autenticación rechazada");
+  assert.equal(interpretarDiagnostico({ status: "timeout" }).texto, "Timeout");
+  assert.equal(interpretarDiagnostico({ status: "not_found" }).texto, "Ruta de salud no disponible");
+  assert.equal(interpretarDiagnostico({ status: "connection_error" }).texto, "Error de conexión");
+
+  let llamada = null;
+  globalThis.fetch = async (url, options) => {
+    llamada = { url, options };
+    return {
+      ok: true,
+      json: async () => ({ status: "ok", connection: "reachable", authentication: "accepted" }),
+    };
+  };
+  const data = await probarProveedor();
+  assert.equal(llamada.url, "/api/v1/diagnostics/provider");
+  assert.equal(llamada.options.method, "POST");
+  assert.equal(data.status, "ok");
 });
 
 test("portapapeles: éxito y fallo controlado", async () => {

@@ -80,6 +80,22 @@
           <span class="inline-code">partial</span> advierten los campos faltantes y los errores controlados
           nunca exponen excepciones internas.
         </p>
+        <p class="docs-text">
+          El botón <span class="inline-code">Ocultar datos</span> enmascara visualmente valores sensibles
+          (documentos, nombres, teléfonos, correos y direcciones) también al copiar; es una ayuda de
+          presentación y no reemplaza controles de seguridad. Si el formulario cambia tras una consulta,
+          el resultado anterior se marca como obsoleto y se bloquean las acciones PDF y copia normalizada.
+          El estado <span class="inline-code">provider_busy</span> indica saturación local (HTTP 503,
+          <span class="inline-code">Retry-After: 2</span>) y es distinto del HTTP 429 del proveedor.
+        </p>
+        <p class="docs-text">
+          Diagnóstico local: <span class="inline-code">GET /api/v1/health</span>,
+          <span class="inline-code">GET /api/v1/diagnostics/config</span> y
+          <span class="inline-code">POST /api/v1/diagnostics/provider</span>. El último usa la variable
+          opcional <span class="inline-code">PROVIDER_HEALTH_PATH</span> (relativa a
+          <span class="inline-code">PROVIDER_BASE_URL</span>) y el botón
+          <span class="inline-code">Probar proveedor</span>; nunca devuelve tokens ni consulta identidades.
+        </p>
       </div>
     </section>
 

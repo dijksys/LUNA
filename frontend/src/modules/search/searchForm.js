@@ -6,8 +6,9 @@ const MODOS_VALIDOS = new Set(["auto", "dni", "ruc"]);
 const MENSAJE_VACIO = `Introduce tu DNI (${DNI_LENGTH} dígitos) o RUC (${RUC_LENGTH} dígitos).`;
 
 function faltanDigitos(cantidad, documento) {
+  const verbo = cantidad === 1 ? "falta" : "faltan";
   const unidad = cantidad === 1 ? "dígito" : "dígitos";
-  return `Te faltan ${cantidad} ${unidad} para completar ${documento}.`;
+  return `Te ${verbo} ${cantidad} ${unidad} para completar ${documento}.`;
 }
 
 function sobranDigitos(cantidad) {
@@ -108,15 +109,23 @@ export function initSearchForm({
   modeSelect,
   submitButton,
   onSearch,
+  onDocumentChange = null,
   errorElement = null,
 }) {
   let modoActual = MODOS_VALIDOS.has(modeSelect.value) ? modeSelect.value : "auto";
   if (modeSelect.value !== modoActual) modeSelect.value = modoActual;
   let ocupado = false;
   let valorPrevio = input.value;
+  let ultimaFirma = null;
   const errorEl = errorElement || (typeof document !== "undefined" ? document.getElementById("numero-error") : null);
   const ESTADOS_INPUT = ["input-state-incomplete", "input-state-valid", "input-state-invalid"];
   const ESTADOS_MENSAJE = ["is-empty", "is-incomplete", "is-valid", "is-error"];
+  const CLASES_MENSAJE = {
+    empty: "is-empty",
+    incomplete: "is-incomplete",
+    valid: "is-valid",
+    invalid: "is-error",
+  };
 
   function actualizarLimiteInput(modo) {
     const limite = modo === "dni" ? DNI_LENGTH : RUC_LENGTH;
@@ -150,7 +159,7 @@ export function initSearchForm({
 
     if (errorEl) {
       errorEl.classList.remove("hidden", ...ESTADOS_MENSAJE);
-      errorEl.classList.add(`is-${resultadoValidacion.state}`);
+      errorEl.classList.add(CLASES_MENSAJE[resultadoValidacion.state] || "is-empty");
       errorEl.textContent = resultadoValidacion.message;
     }
   }
@@ -160,6 +169,28 @@ export function initSearchForm({
     actualizarContador();
     aplicarEstadoVisual(resultadoValidacion);
     submitButton.disabled = ocupado || !resultadoValidacion.valid;
+
+    const numero = input.value.trim();
+    const firma = JSON.stringify([
+      modoActual,
+      resultadoValidacion.tipo,
+      numero,
+      resultadoValidacion.valid,
+      resultadoValidacion.state,
+    ]);
+    if (firma !== ultimaFirma) {
+      const primera = ultimaFirma === null;
+      ultimaFirma = firma;
+      if (!primera && typeof onDocumentChange === "function") {
+        onDocumentChange({
+          modo: modoActual,
+          tipo: resultadoValidacion.tipo,
+          numero,
+          valid: resultadoValidacion.valid,
+          state: resultadoValidacion.state,
+        });
+      }
+    }
     return resultadoValidacion;
   }
 

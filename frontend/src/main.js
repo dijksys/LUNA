@@ -1,10 +1,12 @@
 import { consultarIdentidad } from "./services/identityApi.js";
 import { descargarReportePdf } from "./services/reportApi.js";
+import { probarProveedor, interpretarDiagnostico } from "./services/diagnosticsApi.js";
 import { copyText } from "./services/clipboard.js";
 import { initSearchForm } from "./modules/search/searchForm.js";
 import { renderSummary } from "./modules/inspector/summaryView.js";
 import { renderContractTable } from "./modules/inspector/contractTable.js";
 import { createJsonEditorView } from "./modules/inspector/jsonEditorView.js";
+import { SEMANTIC_VALIDOS, evaluarVigencia } from "./modules/inspector/resultState.js";
 
 const resultado = document.getElementById("resultado-left");
 const providerBadge = document.getElementById("provider-badge");
@@ -14,27 +16,22 @@ const endpointPath = document.getElementById("endpoint-path");
 const providerLatency = document.getElementById("provider-latency");
 const lunaLatency = document.getElementById("luna-latency");
 const requestedAt = document.getElementById("requested-at");
+const staleNotice = document.getElementById("stale-notice");
 const btnCopyNorm = document.getElementById("btn-copy-norm");
 const btnDownloadPdf = document.getElementById("btn-download-pdf");
 const rightActions = document.getElementById("right-actions");
 const summaryBox = document.getElementById("summary-box");
 const tablaBody = document.getElementById("tabla-body");
-
-const SEMANTIC_VALIDOS = new Set([
-  "success",
-  "partial",
-  "mapping_error",
-  "not_found",
-  "invalid_request",
-  "invalid_response",
-  "provider_auth_error",
-  "rate_limited",
-  "provider_error",
-]);
+const btnCheckProvider = document.getElementById("btn-check-provider");
+const diagnosticStatus = document.getElementById("provider-diagnostic-status");
 
 let ultimoNormalizado = "";
 let ultimaConsulta = null;
 let consultaActual = null;
+let consultaActualId = 0;
+let solicitudSeq = 0;
+let consultaMostrada = null;
+let resultadoObsoleto = false;
 
 const jsonEditor = createJsonEditorView({
   root: document.getElementById("json-viewer"),
@@ -43,6 +40,7 @@ const jsonEditor = createJsonEditorView({
   buttonFormat: document.getElementById("btn-format"),
   buttonCollapse: document.getElementById("btn-collapse"),
   buttonCopy: document.getElementById("btn-copy-raw"),
+  privacyButton: document.getElementById("btn-privacy-raw"),
   searchInput: document.getElementById("json-search"),
   searchCount: document.getElementById("json-search-count"),
   searchClear: document.getElementById("json-search-clear"),
@@ -136,10 +134,42 @@ function ocultarAcciones() {
   rightActions.classList.add("hidden");
   ultimaConsulta = null;
   btnDownloadPdf.disabled = true;
+  btnCopyNorm.disabled = true;
+  staleNotice.classList.add("hidden");
+}
+
+function actualizarEstadoObsoleto(obsoleto) {
+  resultadoObsoleto = Boolean(obsoleto) && Boolean(consultaMostrada);
+  if (resultadoObsoleto) {
+    staleNotice.classList.remove("hidden");
+    btnDownloadPdf.disabled = true;
+    btnCopyNorm.disabled = true;
+    return;
+  }
+  staleNotice.classList.add("hidden");
+  if (consultaMostrada) {
+    btnDownloadPdf.disabled = !consultaMostrada.puedePdf;
+    btnCopyNorm.disabled = !consultaMostrada.tieneNormalizado;
+  }
+}
+
+function manejarCambioDocumento({ tipo, numero, valid }) {
+  if (consultaActual) {
+    consultaActual.abort();
+    consultaActual = null;
+    consultaActualId = 0;
+  }
+  if (!consultaMostrada) {
+    resultado.classList.add("hidden");
+    ocultarAcciones();
+    return;
+  }
+  const vigente = evaluarVigencia(consultaMostrada, { tipo, numero, valid });
+  actualizarEstadoObsoleto(!vigente);
 }
 
 btnCopyNorm.addEventListener("click", async () => {
-  if (!ultimoNormalizado) return;
+  if (!ultimoNormalizado || resultadoObsoleto || !consultaMostrada) return;
   btnCopyNorm.disabled = true;
   btnCopyNorm.textContent = "Copiando...";
   try {
@@ -154,7 +184,7 @@ btnCopyNorm.addEventListener("click", async () => {
 });
 
 btnDownloadPdf.addEventListener("click", async () => {
-  if (!ultimaConsulta) return;
+  if (!ultimaConsulta || resultadoObsoleto || !consultaMostrada) return;
   const label = btnDownloadPdf.querySelector("span");
   btnDownloadPdf.disabled = true;
   label.textContent = "Generando...";
@@ -163,25 +193,48 @@ btnDownloadPdf.addEventListener("click", async () => {
     label.textContent = "Descargado";
     setTimeout(() => {
       label.textContent = "Descargar PDF";
-      btnDownloadPdf.disabled = false;
+      btnDownloadPdf.disabled = !consultaMostrada || !consultaMostrada.puedePdf || resultadoObsoleto;
     }, 1400);
   } catch (error) {
     console.error("[LUNA PDF]", error);
     label.textContent = "Error al generar";
     setTimeout(() => {
       label.textContent = "Descargar PDF";
-      btnDownloadPdf.disabled = false;
+      btnDownloadPdf.disabled = !consultaMostrada || !consultaMostrada.puedePdf || resultadoObsoleto;
     }, 1600);
   }
 });
 
+btnCheckProvider.addEventListener("click", async () => {
+  const textoOriginal = btnCheckProvider.textContent;
+  btnCheckProvider.disabled = true;
+  btnCheckProvider.textContent = "Comprobando...";
+  diagnosticStatus.className = "diagnostic-status is-muted";
+  diagnosticStatus.textContent = "Comprobando proveedor...";
+  try {
+    const data = await probarProveedor();
+    const info = interpretarDiagnostico(data);
+    diagnosticStatus.className = `diagnostic-status ${info.clase}`;
+    diagnosticStatus.textContent = info.texto;
+  } catch (error) {
+    console.error("[LUNA DIAGNÓSTICO]", error);
+    diagnosticStatus.className = "diagnostic-status is-error";
+    diagnosticStatus.textContent = "Error de conexión";
+  } finally {
+    btnCheckProvider.disabled = false;
+    btnCheckProvider.textContent = textoOriginal;
+  }
+});
+
 function mostrarDatosInvalidos(payload) {
+  consultaMostrada = null;
+  resultadoObsoleto = false;
   const semantic = payload.semantic_status || "invalid_request";
   const label = semantic.replace(/_/g, " ").toUpperCase();
   const message = payload.error && payload.error.message
     ? payload.error.message
     : "No se pudo procesar la consulta.";
-  renderNotice(label, message, "", semantic === "rate_limited" ? "partial" : "error");
+  renderNotice(label, message, "", semantic === "rate_limited" || semantic === "provider_busy" ? "partial" : "error");
   renderContractTable(tablaBody, {}, {});
   ocultarAcciones();
   ultimoNormalizado = "";
@@ -194,8 +247,13 @@ function mostrarDatosInvalidos(payload) {
 async function manejarConsulta(tipo, numero) {
   if (consultaActual) consultaActual.abort();
   const controller = new AbortController();
+  const requestId = ++solicitudSeq;
   consultaActual = controller;
+  consultaActualId = requestId;
 
+  consultaMostrada = null;
+  resultadoObsoleto = false;
+  resultado.classList.add("hidden");
   ocultarAcciones();
   ultimoNormalizado = "";
   limpiarMetadatos();
@@ -205,7 +263,7 @@ async function manejarConsulta(tipo, numero) {
 
   try {
     const payload = await consultarIdentidad(tipo, numero, { signal: controller.signal });
-    if (consultaActual !== controller) return;
+    if (consultaActual !== controller || consultaActualId !== requestId) return;
 
     resultado.classList.remove("hidden");
     renderQueryMetadata(payload);
@@ -236,11 +294,24 @@ async function manejarConsulta(tipo, numero) {
         ? payload.normalization.mapped_fields
         : (normalized ? Object.keys(normalized.mappings || {}).filter((k) => normalized.mappings[k] !== "computed").length : 0);
       const pdfDisponible = Boolean(normalized && (semantic === "success" || mapped > 0));
-      ultimaConsulta = normalized ? { tipo, numero, normalized, semantic_status: semantic } : null;
+      const tipoEfectivo = normalized && normalized.tipo ? normalized.tipo : tipo;
+      ultimaConsulta = normalized ? { tipo: tipoEfectivo, numero, normalized, semantic_status: semantic } : null;
+      consultaMostrada = {
+        tipo: tipoEfectivo,
+        numero,
+        semantic_status: semantic,
+        requestId,
+        puedePdf: pdfDisponible,
+        tieneNormalizado: Boolean(ultimoNormalizado),
+      };
       btnDownloadPdf.disabled = !pdfDisponible;
+      btnCopyNorm.disabled = !ultimoNormalizado;
       rightActions.classList.toggle("hidden", !ultimoNormalizado);
+      staleNotice.classList.add("hidden");
       jsonEditor.setData(payload.raw !== undefined && payload.raw !== null ? payload.raw : {});
     } else if (semantic === "mapping_error") {
+      consultaMostrada = null;
+      resultadoObsoleto = false;
       renderNotice(
         "Error de mapeo",
         payload.error && payload.error.message ? payload.error.message : "No se reconocieron campos del proveedor.",
@@ -256,7 +327,10 @@ async function manejarConsulta(tipo, numero) {
   } catch (error) {
     if (error && (error.kind === "abort" || error.name === "AbortError")) return;
     if (consultaActual === controller) consultaActual = null;
+    if (consultaActualId === requestId) consultaActualId = 0;
 
+    consultaMostrada = null;
+    resultadoObsoleto = false;
     resultado.classList.remove("hidden");
     providerBadge.textContent = "local";
     httpBadge.textContent = "ERROR";
@@ -286,7 +360,10 @@ async function manejarConsulta(tipo, numero) {
       },
     });
   } finally {
-    if (consultaActual === controller) consultaActual = null;
+    if (consultaActual === controller) {
+      consultaActual = null;
+      if (consultaActualId === requestId) consultaActualId = 0;
+    }
   }
 }
 
@@ -347,6 +424,7 @@ initSearchForm({
   modeSelect: document.getElementById("document-type"),
   submitButton: document.getElementById("btn-submit"),
   onSearch: manejarConsulta,
+  onDocumentChange: manejarCambioDocumento,
   errorElement: document.getElementById("numero-error"),
 });
 

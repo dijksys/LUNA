@@ -27,9 +27,9 @@ class ServerHandle:
         self.thread.join(timeout=2)
 
 
-def start_identity_server(provider, config=None):
+def start_identity_server(provider, config=None, max_concurrent=4):
     config = config or AppConfig(provider_name="fake")
-    service = IdentityService(provider, IdentityNormalizer(config))
+    service = IdentityService(provider, IdentityNormalizer(config), max_concurrent_requests=max_concurrent)
     report_service = ReportService(service)
     server = HttpServer("127.0.0.1", 0, FRONTEND_DIR)
     IdentityRouter(service).register(server)

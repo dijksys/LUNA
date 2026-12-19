@@ -87,11 +87,19 @@ Respuesta uniforme (los valores son reales, no simulados):
 }
 ```
 
-- `semantic_status`: `success`, `partial`, `mapping_error`, `not_found`, `invalid_request`, `invalid_response`, `provider_auth_error`, `rate_limited` o `provider_error`.
+- `semantic_status`: `success`, `partial`, `mapping_error`, `not_found`, `invalid_request`, `invalid_response`, `provider_auth_error`, `rate_limited`, `provider_busy` o `provider_error`.
+- `provider_busy` devuelve HTTP `503` con cabecera `Retry-After: 2` cuando se alcanza el límite de consultas simultáneas al proveedor (`PROVIDER_MAX_CONCURRENT_REQUESTS`, entero 1–16, por defecto 4). No confundir con HTTP `429` del proveedor externo.
 - `provider_ms` mide la petición externa completa; `luna_ms` mide solo el procesamiento local (normalización, clasificación y respuesta). `requested_at` es UTC ISO 8601.
 - `normalization` excluye de la cobertura los campos calculados por LUNA (`computed`).
 - Los errores controlados usan `{"error": {"code": "...", "message": "..."}}` y nunca exponen excepciones internas ni secretos.
+- El campo `endpoint` se sanea para visualización: los números de documento en rutas se enmascaran (`/dni/••••8912`) y los query strings sensibles se ocultan (`?••••`).
 - Se conservan temporalmente `GET /api/v1/identity/consultar` y `GET /api/consultar` como rutas heredadas por compatibilidad; el frontend nunca las usa y los logs no registran sus parámetros query.
+
+## Diagnóstico local
+
+- `GET /api/v1/health`: comprueba solo que LUNA está activo (`status`, `service`, `version`), sin red externa ni datos sensibles.
+- `GET /api/v1/diagnostics/config`: muestra estados no sensibles de servidor, proveedor, autenticación configurada (booleanos), mapeos presentes y validación; nunca devuelve tokens ni valores de `Authorization`.
+- `POST /api/v1/diagnostics/provider`: comprueba la ruta opcional `PROVIDER_HEALTH_PATH` (relativa a `PROVIDER_BASE_URL`) usando la autenticación configurada, timeout y latencia real. Si no está configurada responde `not_configured` sin llamar al proveedor. Diferencia conexión, autenticación rechazada, ruta no disponible, timeout y error de red. El botón `Probar proveedor` solo se ejecuta al pulsarlo.
 
 ## Validación de configuración y seguridad
 
@@ -104,6 +112,30 @@ Respuesta uniforme (los valores son reales, no simulados):
 ## Inspector JSON avanzado
 
 El visor `raw-response.json` permite buscar claves y valores (con contador y resaltado), expandir/colapsar nodos individuales de objetos y arrays, copiar rutas JSON (`$.data.persona.nombres`, `$.telefonos[0]`, con corchetes para claves especiales), expandir cadenas largas con `Ver más`/`Ver menos`, alternar formateado/minificado y conservar la numeración de líneas y el copiado completo. Las tablas del contrato truncan valores extensos con las mismas acciones y copian el valor completo.
+
+- La búsqueda usa debounce (160 ms) y un índice construido al recibir cada JSON; los recorridos son iterativos y aplican límites de profundidad, nodos renderizados y coincidencias. Las ramas grandes se colapsan automáticamente y el renderizado se monta por lotes.
+- El botón `Ocultar datos` (alternable con `aria-pressed`) enmascara en pantalla y al copiar valores de claves sensibles como DNI/RUC, documentos, nombres, apellidos, nacimiento, teléfonos, correos y direcciones, incluidos objetos/arrays anidados. El objeto original no se modifica; esta opción es una ayuda visual, no una frontera de seguridad frente a herramientas de desarrollo.
+- Si el documento o tipo cambian tras una consulta exitosa, el resultado visible se marca como obsoleto (`Resultado anterior · El documento ha cambiado.`), se bloquean `Descargar PDF` y `Copiar Normalizado`, y se recupera automáticamente si el formulario vuelve a coincidir con la consulta mostrada. Cambiar el formulario durante una petición activa aborta la petición local y evita respuestas tardías cruzadas.
+
+## Pruebas locales y CI
+
+Backend (sin dependencias externas, proveedores simulados):
+
+```bash
+python -m compileall -q backend tests
+python -m unittest discover -s tests -v
+```
+
+Frontend (requiere Node.js LTS, sin `npm install`):
+
+```bash
+node --check frontend/src/main.js
+node --test tests/frontend/frontend.test.mjs
+```
+
+El pipeline `.github/workflows/ci.yml` se ejecuta en `push`, `pull_request` y `workflow_dispatch`, con permisos mínimos (`contents: read`), concurrencia por rama/PR y acciones oficiales fijadas a SHA completo. Jobs: `backend-tests` (Python 3.10 y 3.14), `frontend-tests` (Node 22 y 24) y `ci-result` consolidado. No despliega, no publica y no usa secretos ni llamadas a proveedores reales.
+
+Para protección de ramas, el propietario del repositorio puede configurar en GitHub **Settings → Rules → Rulesets**: exigir Pull Requests, exigir los checks `backend-tests`, `frontend-tests` y `ci-result`, y bloquear merges con pruebas fallidas. Esta configuración es manual y no se modifica desde el código.
 
 ## Configuración y ejecución
 
