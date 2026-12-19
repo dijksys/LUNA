@@ -15,9 +15,9 @@
         <div class="card-body">
           <form id="form" class="search-grid" novalidate>
             <div class="segmented" role="group" aria-label="Tipo de documento">
-              <button type="button" data-mode="auto" class="active">Auto</button>
-              <button type="button" data-mode="dni">DNI</button>
-              <button type="button" data-mode="ruc">RUC</button>
+              <button type="button" data-mode="auto" class="active" aria-pressed="true">Auto</button>
+              <button type="button" data-mode="dni" aria-pressed="false">DNI</button>
+              <button type="button" data-mode="ruc" aria-pressed="false">RUC</button>
             </div>
 
             <div class="input-wrap">
@@ -27,7 +27,9 @@
                 inputmode="numeric"
                 maxlength="11"
                 placeholder="61298912 o 20123456789"
+                aria-label="Número de documento"
                 aria-describedby="numero-error counter"
+                aria-invalid="false"
                 autofocus
                 required
               />
@@ -36,7 +38,7 @@
 
             <button id="btn-submit" class="btn-primary" type="submit" disabled>Consultar</button>
           </form>
-          <div id="numero-error" class="form-error hidden" role="alert" aria-live="polite"></div>
+          <div id="numero-error" class="validation-message is-empty" role="status" aria-live="polite" aria-atomic="true">Introduce tu DNI (8 dígitos) o RUC (11 dígitos).</div>
         </div>
       </section>
 

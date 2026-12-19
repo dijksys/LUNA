@@ -65,16 +65,18 @@
 .query-metrics time { white-space: nowrap; }
 .metric-sep { color: var(--border-strong); }
 
-.form-error {
+.validation-message {
   margin-top: 0.55rem;
-  color: var(--err-text);
+  min-height: 1.15rem;
+  color: var(--text-muted);
   font-size: 0.78rem;
   line-height: 1.4;
+  transition: color 0.15s ease;
 }
-.input-wrap input[aria-invalid="true"] {
-  border-color: #ef4444;
-  box-shadow: 0 0 0 3px var(--err-bg);
-}
+.validation-message.is-empty { color: var(--text-muted); }
+.validation-message.is-incomplete { color: #475569; }
+.validation-message.is-valid { color: var(--ok-text); }
+.validation-message.is-error { color: var(--err-text); }
 
 /* Search Bar */
 .search-grid {
@@ -146,6 +148,19 @@
   border-radius: 4px;
   pointer-events: none;
 }
+.input-wrap input.input-state-incomplete {
+  border-color: #bfdbfe;
+}
+.input-wrap input.input-state-valid {
+  border-color: var(--ok-border);
+}
+.input-wrap input.input-state-invalid {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px var(--err-bg);
+}
+.input-wrap input.input-state-valid + .digit-counter { color: var(--ok-text); }
+.input-wrap input.input-state-invalid + .digit-counter { color: var(--err-text); }
+.input-wrap input.input-state-incomplete + .digit-counter { color: #475569; }
 
 .btn-primary {
   background: var(--accent);
