@@ -779,19 +779,37 @@ test("diagnóstico proveedor: servicio y estados", async () => {
     clase: "is-muted",
     texto: "Sin configurar",
   });
-  assert.equal(
-    interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "unknown" }).texto,
-    "Conectado · 83.24 ms · Autenticación no verificada"
-  );
-  assert.equal(
-    interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "accepted" }).texto,
-    "Conectado · 83.24 ms · Credenciales verificadas"
-  );
-  assert.equal(interpretarDiagnostico({ status: "authentication_rejected" }).texto, "Autenticación rechazada");
-  assert.equal(interpretarDiagnostico({ status: "ok", authentication: "rejected" }).texto, "Autenticación rechazada");
-  assert.equal(interpretarDiagnostico({ status: "timeout" }).texto, "Timeout");
-  assert.equal(interpretarDiagnostico({ status: "not_found" }).texto, "Ruta de salud no disponible");
-  assert.equal(interpretarDiagnostico({ status: "connection_error" }).texto, "Error de conexión");
+  const okUnknown = interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "unknown" });
+  assert.equal(okUnknown.texto, "Conectado · 83.24 ms · Autenticación no verificada");
+  assert.equal(okUnknown.clase, "is-ok");
+
+  const okAccepted = interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "accepted" });
+  assert.equal(okAccepted.texto, "Conectado · 83.24 ms · Credenciales verificadas");
+  assert.equal(okAccepted.clase, "is-ok");
+
+  const rechazada = interpretarDiagnostico({ status: "authentication_rejected" });
+  assert.equal(rechazada.texto, "Autenticación rechazada");
+  assert.equal(rechazada.clase, "is-error");
+
+  const rechazoConStatusOk = interpretarDiagnostico({ status: "ok", authentication: "rejected" });
+  assert.equal(rechazoConStatusOk.texto, "Autenticación rechazada");
+  assert.equal(rechazoConStatusOk.clase, "is-error");
+
+  const timeout = interpretarDiagnostico({ status: "timeout" });
+  assert.equal(timeout.texto, "Timeout");
+  assert.equal(timeout.clase, "is-error");
+
+  const noDisponible = interpretarDiagnostico({ status: "not_found" });
+  assert.equal(noDisponible.texto, "Ruta de salud no disponible");
+  assert.equal(noDisponible.clase, "is-warn");
+
+  const conexion = interpretarDiagnostico({ status: "connection_error" });
+  assert.equal(conexion.texto, "Error de conexión");
+  assert.equal(conexion.clase, "is-error");
+
+  const proveedor = interpretarDiagnostico({ status: "provider_error" });
+  assert.equal(proveedor.texto, "Error del proveedor");
+  assert.equal(proveedor.clase, "is-error");
 
   let llamada = null;
   globalThis.fetch = async (url, options) => {

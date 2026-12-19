@@ -33,14 +33,14 @@ export function interpretarDiagnostico(data) {
     ? ` · ${data.latency_ms.toFixed(2)} ms`
     : "";
 
+  if (estado === "authentication_rejected" || autenticacion === "rejected") {
+    return { clase: "is-error", texto: "Autenticación rechazada" };
+  }
   if (estado === "ok") {
     if (autenticacion === "accepted") {
       return { clase: "is-ok", texto: `Conectado${latencia} · Credenciales verificadas` };
     }
     return { clase: "is-ok", texto: `Conectado${latencia} · Autenticación no verificada` };
-  }
-  if (estado === "authentication_rejected" || autenticacion === "rejected") {
-    return { clase: "is-error", texto: "Autenticación rechazada" };
   }
   if (estado === "not_found") {
     return { clase: "is-warn", texto: "Ruta de salud no disponible" };
