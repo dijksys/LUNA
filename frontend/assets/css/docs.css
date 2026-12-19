@@ -59,17 +59,20 @@
 .docs-list li { margin-bottom: 0.3rem; }
 .docs-flow {
   display: block;
-  padding: 0.8rem 1rem;
-  margin: 0.75rem 0;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   font-family: var(--mono);
   font-size: 0.78rem;
-  line-height: 1.5;
+  line-height: 1.7;
   color: var(--text);
   overflow-x: auto;
+  white-space: nowrap;
 }
+.mac-flow-body { padding: 0.9rem 1rem; }
+.mac-flow-body .docs-flow { white-space: pre; }
 .docs-callout {
   padding: 0.75rem 0.9rem;
   border: 1px solid #dbeafe;
@@ -97,33 +100,46 @@
   width: 100%;
   table-layout: auto;
   border-collapse: collapse;
+  font-family: var(--sans);
   font-size: 0.84rem;
+  background: #ffffff;
 }
 .docs-table th,
 .docs-table td {
   text-align: left;
-  padding: 0.55rem 0.7rem;
+  padding: 0.65rem 0.8rem;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
-.docs-table th {
+.docs-table thead th {
+  background: #f8fafc;
   font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-muted);
+  color: #475569;
+  white-space: nowrap;
 }
-.docs-table td { font-size: 0.84rem; }
+.docs-table tbody tr:hover td { background: #f8fafc; }
+.docs-table tbody tr:last-child td { border-bottom: none; }
+.docs-table td { font-size: 0.84rem; line-height: 1.5; }
 .docs-table code {
   font-family: var(--mono);
   font-size: 0.78rem;
   color: #1d4ed8;
+  white-space: nowrap;
 }
 .docs-check {
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin: 0.75rem 0;
-  background: #fcfdfe;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  margin: 1rem 0 0;
+  background: transparent;
+}
+.docs-check + .docs-check {
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
 }
 .docs-check-title {
   margin: 0 0 0.35rem;
@@ -154,8 +170,10 @@
 .mac-code-title-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   min-width: 0;
   gap: 0.45rem;
+  row-gap: 0.35rem;
 }
 .mac-code-title-left .window-controls {
   margin-right: 0.35rem;
@@ -252,6 +270,22 @@
 }
 .code-content { white-space: pre; }
 
+/* Reuse the macOS window chrome for documentation tables */
+.mac-table-window .mac-table-body {
+  padding: 0;
+  max-height: none;
+  overflow: hidden;
+  font-family: var(--sans);
+}
+.mac-table-body .docs-table-wrap {
+  margin: 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.mac-table-window .docs-table {
+  min-width: 680px;
+}
+
 /* Light syntax highlight */
 .tok-comment { color: #64748b; font-style: italic; }
 .tok-key { color: #1d4ed8; font-weight: 600; }
@@ -265,7 +299,8 @@
 
 @media (max-width: 600px) {
   .docs-topbar { align-items: flex-start; }
-  .docs-table { min-width: 560px; }
   .mac-code-titlebar { padding: 0.55rem 0.75rem; }
   .mac-code-body { font-size: 0.76rem; max-height: 60vh; }
+  .mac-table-window .mac-table-body { max-height: none; font-size: 0.84rem; }
+  .mac-flow-body { padding: 0.75rem 0.85rem; }
 }

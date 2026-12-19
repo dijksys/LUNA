@@ -24,9 +24,24 @@
           de datos propio. No se edita código Python ni JavaScript para cambiar de proveedor: todo el
           comportamiento se controla desde el archivo <span class="inline-code">.env</span>.
         </p>
-        <div class="docs-flow">
-          Frontend → /api/v1/identity/consultar → ConfigurableHttpProvider (.env)<br />
-          → IdentityNormalizer (MAP_*) → Contrato LUNA + PDF ejecutivo
+        <div class="mac-code mac-flow-window">
+          <div class="mac-code-titlebar">
+            <div class="mac-code-title-left">
+              <div class="window-controls" aria-hidden="true">
+                <span class="wc-red"></span>
+                <span class="wc-yellow"></span>
+                <span class="wc-green"></span>
+              </div>
+              <span class="mac-code-tab">arquitectura</span>
+              <span class="mac-code-meta">flujo agnóstico de proveedores</span>
+            </div>
+          </div>
+          <div class="mac-code-body mac-flow-body">
+            <div class="docs-flow">
+              Frontend → /api/v1/identity/consultar → ConfigurableHttpProvider (.env)<br />
+              → IdentityNormalizer (MAP_*) → Contrato LUNA + PDF ejecutivo
+            </div>
+          </div>
         </div>
         <p class="docs-text">
           Antes de probar una configuración nueva, guarda los cambios en <span class="inline-code">.env</span>
@@ -67,38 +82,53 @@ PROVIDER_RUC_PATH=/sunat/ruc?numero={numero}</pre>
             Identifica cómo el proveedor espera el token en la petición y elige el modo equivalente
             soportado por <span class="inline-code">http_adapter.py</span>.
           </p>
-          <div class="docs-table-wrap">
-            <table class="docs-table">
-              <thead>
-                <tr>
-                  <th>Tipo</th>
-                  <th>Variables clave</th>
-                  <th>Resultado en la petición</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>bearer</code></td>
-                  <td><code>PROVIDER_AUTH_KEY=Authorization</code><br /><code>PROVIDER_AUTH_PREFIX=Bearer</code></td>
-                  <td>Header <code>Authorization: Bearer &lt;token&gt;</code></td>
-                </tr>
-                <tr>
-                  <td><code>header</code></td>
-                  <td><code>PROVIDER_AUTH_KEY=X-API-Key</code></td>
-                  <td>Header personalizado <code>X-API-Key: &lt;token&gt;</code></td>
-                </tr>
-                <tr>
-                  <td><code>query</code></td>
-                  <td><code>PROVIDER_AUTH_KEY=token</code></td>
-                  <td>Parámetro en URL <code>?token=&lt;token&gt;</code></td>
-                </tr>
-                <tr>
-                  <td><code>none</code></td>
-                  <td><code>PROVIDER_AUTH_TYPE=none</code></td>
-                  <td>Sin credenciales</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="mac-code mac-table-window">
+            <div class="mac-code-titlebar">
+              <div class="mac-code-title-left">
+                <div class="window-controls" aria-hidden="true">
+                  <span class="wc-red"></span>
+                  <span class="wc-yellow"></span>
+                  <span class="wc-green"></span>
+                </div>
+                <span class="mac-code-tab">autenticacion</span>
+                <span class="mac-code-meta">4 métodos · bearer, header, query, none</span>
+              </div>
+            </div>
+            <div class="mac-code-body mac-table-body">
+              <div class="docs-table-wrap">
+                <table class="docs-table">
+                  <thead>
+                    <tr>
+                      <th>Tipo</th>
+                      <th>Variables clave</th>
+                      <th>Resultado en la petición</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>bearer</code></td>
+                      <td><code>PROVIDER_AUTH_KEY=Authorization</code><br /><code>PROVIDER_AUTH_PREFIX=Bearer</code></td>
+                      <td>Header <code>Authorization: Bearer &lt;token&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>header</code></td>
+                      <td><code>PROVIDER_AUTH_KEY=X-API-Key</code></td>
+                      <td>Header personalizado <code>X-API-Key: &lt;token&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>query</code></td>
+                      <td><code>PROVIDER_AUTH_KEY=token</code></td>
+                      <td>Parámetro en URL <code>?token=&lt;token&gt;</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>none</code></td>
+                      <td><code>PROVIDER_AUTH_TYPE=none</code></td>
+                      <td>Sin credenciales</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
           <pre class="doc-code" data-lang="env" data-file="auth.env"># bearer (header Authorization)
 PROVIDER_AUTH_TYPE=bearer
@@ -320,54 +350,84 @@ MAP_RUC_CAPITAL=capital</pre>
         <h2 class="docs-section-title">4. Referencia del Contrato Canónico LUNA</h2>
 
         <h3 class="docs-subtitle">DNI</h3>
-        <div class="docs-table-wrap">
-          <table class="docs-table">
-            <thead>
-              <tr>
-                <th>Variable .env</th>
-                <th>Campo LUNA</th>
-                <th>Resumen superior</th>
-                <th>Ficha PDF</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>MAP_DNI_DOCUMENTO</code></td><td><code>dni</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_NOMBRES</code></td><td><code>nombres</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_APELLIDO_PATERNO</code></td><td><code>apellidoPaterno</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_APELLIDO_MATERNO</code></td><td><code>apellidoMaterno</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_NOMBRE_COMPLETO</code></td><td><code>nombreCompleto</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_COD_VERIFICA</code></td><td><code>codVerifica</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_DNI_COD_VERIFICA_LETRA</code></td><td><code>codVerificaLetra</code></td><td>Sí</td><td>Sí</td></tr>
-            </tbody>
-          </table>
+        <div class="mac-code mac-table-window">
+          <div class="mac-code-titlebar">
+            <div class="mac-code-title-left">
+              <div class="window-controls" aria-hidden="true">
+                <span class="wc-red"></span>
+                <span class="wc-yellow"></span>
+                <span class="wc-green"></span>
+              </div>
+              <span class="mac-code-tab">Contrato canónico · DNI</span>
+              <span class="mac-code-meta">7 campos</span>
+            </div>
+          </div>
+          <div class="mac-code-body mac-table-body">
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead>
+                  <tr>
+                    <th>Variable .env</th>
+                    <th>Campo LUNA</th>
+                    <th>Resumen superior</th>
+                    <th>Ficha PDF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>MAP_DNI_DOCUMENTO</code></td><td><code>dni</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_NOMBRES</code></td><td><code>nombres</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_APELLIDO_PATERNO</code></td><td><code>apellidoPaterno</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_APELLIDO_MATERNO</code></td><td><code>apellidoMaterno</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_NOMBRE_COMPLETO</code></td><td><code>nombreCompleto</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_COD_VERIFICA</code></td><td><code>codVerifica</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_DNI_COD_VERIFICA_LETRA</code></td><td><code>codVerificaLetra</code></td><td>Sí</td><td>Sí</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <h3 class="docs-subtitle">RUC</h3>
-        <div class="docs-table-wrap">
-          <table class="docs-table">
-            <thead>
-              <tr>
-                <th>Variable .env</th>
-                <th>Campo LUNA</th>
-                <th>Resumen superior</th>
-                <th>Ficha PDF</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>MAP_RUC_DOCUMENTO</code></td><td><code>ruc</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_RAZON_SOCIAL</code></td><td><code>razonSocial</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_NOMBRE_COMERCIAL</code></td><td><code>nombreComercial</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_ESTADO</code></td><td><code>estado</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_CONDICION</code></td><td><code>condicion</code></td><td>Sí</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_DIRECCION</code></td><td><code>direccion</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_DEPARTAMENTO</code></td><td><code>departamento</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
-              <tr><td><code>MAP_RUC_PROVINCIA</code></td><td><code>provincia</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
-              <tr><td><code>MAP_RUC_DISTRITO</code></td><td><code>distrito</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
-              <tr><td><code>MAP_RUC_UBIGEO</code></td><td><code>ubigeo</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_TELEFONOS</code></td><td><code>telefonos</code></td><td>—</td><td>Sí</td></tr>
-              <tr><td><code>MAP_RUC_CAPITAL</code></td><td><code>capital</code></td><td>—</td><td>Sí</td></tr>
-            </tbody>
-          </table>
+        <div class="mac-code mac-table-window">
+          <div class="mac-code-titlebar">
+            <div class="mac-code-title-left">
+              <div class="window-controls" aria-hidden="true">
+                <span class="wc-red"></span>
+                <span class="wc-yellow"></span>
+                <span class="wc-green"></span>
+              </div>
+              <span class="mac-code-tab">Contrato canónico · RUC</span>
+              <span class="mac-code-meta">12 campos</span>
+            </div>
+          </div>
+          <div class="mac-code-body mac-table-body">
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead>
+                  <tr>
+                    <th>Variable .env</th>
+                    <th>Campo LUNA</th>
+                    <th>Resumen superior</th>
+                    <th>Ficha PDF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>MAP_RUC_DOCUMENTO</code></td><td><code>ruc</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_RAZON_SOCIAL</code></td><td><code>razonSocial</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_NOMBRE_COMERCIAL</code></td><td><code>nombreComercial</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_ESTADO</code></td><td><code>estado</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_CONDICION</code></td><td><code>condicion</code></td><td>Sí</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_DIRECCION</code></td><td><code>direccion</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_DEPARTAMENTO</code></td><td><code>departamento</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
+                  <tr><td><code>MAP_RUC_PROVINCIA</code></td><td><code>provincia</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
+                  <tr><td><code>MAP_RUC_DISTRITO</code></td><td><code>distrito</code></td><td>—</td><td>Sí (Ubicación)</td></tr>
+                  <tr><td><code>MAP_RUC_UBIGEO</code></td><td><code>ubigeo</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_TELEFONOS</code></td><td><code>telefonos</code></td><td>—</td><td>Sí</td></tr>
+                  <tr><td><code>MAP_RUC_CAPITAL</code></td><td><code>capital</code></td><td>—</td><td>Sí</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -375,33 +435,48 @@ MAP_RUC_CAPITAL=capital</pre>
     <section class="card">
       <div class="card-body">
         <h2 class="docs-section-title">5. Solución rápida de errores comunes</h2>
-        <div class="docs-table-wrap">
-          <table class="docs-table">
-            <thead>
-              <tr>
-                <th>Síntoma</th>
-                <th>Causa probable</th>
-                <th>Qué ajustar en .env</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>HTTP 404</code></td>
-                <td>Ruta o querystring con <code>{numero}</code> mal configurado, o falta <code>/v1</code> en la URL base.</td>
-                <td>Revisa <code>PROVIDER_BASE_URL</code>, <code>PROVIDER_DNI_PATH</code> y <code>PROVIDER_RUC_PATH</code>.</td>
-              </tr>
-              <tr>
-                <td><code>HTTP 401 / 403</code></td>
-                <td>Modo de autenticación, header o prefijo incorrecto, o token inválido.</td>
-                <td>Revisa <code>PROVIDER_AUTH_TYPE</code>, <code>PROVIDER_AUTH_KEY</code>, <code>PROVIDER_AUTH_PREFIX</code> y <code>PROVIDER_TOKEN</code>.</td>
-              </tr>
-              <tr>
-                <td><code>HTTP 200</code> con tabla en <code>null</code></td>
-                <td>La respuesta está envuelta o los nombres de los alias <code>MAP_*</code> no coinciden con el JSON.</td>
-                <td>Configura <code>PROVIDER_DATA_ROOT</code> según la envoltura y ajusta los alias <code>MAP_DNI_*</code> / <code>MAP_RUC_*</code>.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="mac-code mac-table-window">
+          <div class="mac-code-titlebar">
+            <div class="mac-code-title-left">
+              <div class="window-controls" aria-hidden="true">
+                <span class="wc-red"></span>
+                <span class="wc-yellow"></span>
+                <span class="wc-green"></span>
+              </div>
+              <span class="mac-code-tab">diagnostico</span>
+              <span class="mac-code-meta">3 casos documentados</span>
+            </div>
+          </div>
+          <div class="mac-code-body mac-table-body">
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead>
+                  <tr>
+                    <th>Síntoma</th>
+                    <th>Causa probable</th>
+                    <th>Qué ajustar en .env</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>HTTP 404</code></td>
+                    <td>Ruta o querystring con <code>{numero}</code> mal configurado, o falta <code>/v1</code> en la URL base.</td>
+                    <td>Revisa <code>PROVIDER_BASE_URL</code>, <code>PROVIDER_DNI_PATH</code> y <code>PROVIDER_RUC_PATH</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>HTTP 401 / 403</code></td>
+                    <td>Modo de autenticación, header o prefijo incorrecto, o token inválido.</td>
+                    <td>Revisa <code>PROVIDER_AUTH_TYPE</code>, <code>PROVIDER_AUTH_KEY</code>, <code>PROVIDER_AUTH_PREFIX</code> y <code>PROVIDER_TOKEN</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>HTTP 200</code> con tabla en <code>null</code></td>
+                    <td>La respuesta está envuelta o los nombres de los alias <code>MAP_*</code> no coinciden con el JSON.</td>
+                    <td>Configura <code>PROVIDER_DATA_ROOT</code> según la envoltura y ajusta los alias <code>MAP_DNI_*</code> / <code>MAP_RUC_*</code>.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
