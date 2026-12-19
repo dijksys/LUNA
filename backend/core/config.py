@@ -101,6 +101,7 @@ class AppConfig:
     provider_data_root: str = ""
     provider_max_concurrent_requests: int = 4
     provider_health_path: str = ""
+    provider_health_auth_required: bool = False
     dni_map: dict = field(default_factory=lambda: dict(DEFAULT_DNI_ALIASES))
     ruc_map: dict = field(default_factory=lambda: dict(DEFAULT_RUC_ALIASES))
     app_author_name: str = ""
@@ -138,6 +139,19 @@ class AppConfig:
                 "[CONFIG ERROR] PROVIDER_MAX_CONCURRENT_REQUESTS debe ser un entero entre 1 y 16."
             )
 
+        bool_true = {"true", "1", "yes", "on"}
+        bool_false = {"false", "0", "no", "off", ""}
+        health_auth_raw = os.getenv("PROVIDER_HEALTH_AUTH_REQUIRED", "").strip().lower()
+        if health_auth_raw in bool_true:
+            health_auth_required = True
+        elif health_auth_raw in bool_false:
+            health_auth_required = False
+        else:
+            health_auth_required = False
+            parse_errors.append(
+                "[CONFIG ERROR] PROVIDER_HEALTH_AUTH_REQUIRED debe ser un valor booleano (true/false)."
+            )
+
         return cls(
             server_host=os.getenv("SERVER_HOST", "127.0.0.1").strip(),
             server_port=server_port,
@@ -153,6 +167,7 @@ class AppConfig:
             provider_data_root=os.getenv("PROVIDER_DATA_ROOT", "").strip(),
             provider_max_concurrent_requests=max_concurrent,
             provider_health_path=os.getenv("PROVIDER_HEALTH_PATH", "").strip(),
+            provider_health_auth_required=health_auth_required,
             dni_map=_parse_map(DNI_ENV_MAP, DEFAULT_DNI_ALIASES),
             ruc_map=_parse_map(RUC_ENV_MAP, DEFAULT_RUC_ALIASES),
             app_author_name=os.getenv("APP_AUTHOR_NAME", "").strip(),
@@ -223,6 +238,11 @@ class AppConfig:
             or not 1 <= self.provider_max_concurrent_requests <= 16
         ):
             message = "[CONFIG ERROR] PROVIDER_MAX_CONCURRENT_REQUESTS debe ser un entero entre 1 y 16."
+            if message not in errors:
+                errors.append(message)
+
+        if not isinstance(self.provider_health_auth_required, bool):
+            message = "[CONFIG ERROR] PROVIDER_HEALTH_AUTH_REQUIRED debe ser un valor booleano (true/false)."
             if message not in errors:
                 errors.append(message)
 

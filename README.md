@@ -100,6 +100,7 @@ Respuesta uniforme (los valores son reales, no simulados):
 - `GET /api/v1/health`: comprueba solo que LUNA está activo (`status`, `service`, `version`), sin red externa ni datos sensibles.
 - `GET /api/v1/diagnostics/config`: muestra estados no sensibles de servidor, proveedor, autenticación configurada (booleanos), mapeos presentes y validación; nunca devuelve tokens ni valores de `Authorization`.
 - `POST /api/v1/diagnostics/provider`: comprueba la ruta opcional `PROVIDER_HEALTH_PATH` (relativa a `PROVIDER_BASE_URL`) usando la autenticación configurada, timeout y latencia real. Si no está configurada responde `not_configured` sin llamar al proveedor. Diferencia conexión, autenticación rechazada, ruta no disponible, timeout y error de red. El botón `Probar proveedor` solo se ejecuta al pulsarlo.
+- Por defecto, un HTTP 2xx del endpoint de salud solo confirma conexión (`authentication: "unknown"`); no se asume que la ruta sea protegida. Con `PROVIDER_HEALTH_AUTH_REQUIRED=true` y credencial enviada, un 2xx puede reportar `accepted` únicamente si el proveedor documenta que el endpoint requiere autenticación. HTTP 401/403 reportan `rejected`; timeout, error de red, 404 y ausencia de credenciales mantienen `unknown`.
 
 ## Validación de configuración y seguridad
 
@@ -133,7 +134,7 @@ node --check frontend/src/main.js
 node --test tests/frontend/frontend.test.mjs
 ```
 
-El pipeline `.github/workflows/ci.yml` se ejecuta en `push`, `pull_request` y `workflow_dispatch`, con permisos mínimos (`contents: read`), concurrencia por rama/PR y acciones oficiales fijadas a SHA completo. Jobs: `backend-tests` (Python 3.10 y 3.14), `frontend-tests` (Node 22 y 24) y `ci-result` consolidado. No despliega, no publica y no usa secretos ni llamadas a proveedores reales.
+El pipeline `.github/workflows/ci.yml` se ejecuta en `push`, `pull_request` y `workflow_dispatch`, con permisos mínimos (`contents: read`), concurrencia por rama/PR y acciones oficiales fijadas a SHA completo. Jobs: `backend-tests` (Python 3.10 y 3.14), `frontend-tests` (Node 22 y 24) y `ci-result` consolidado. `ci-result` usa `if: ${{ !cancelled() }}` y verifica explícitamente que ambos resultados sean `success`, por lo que fallos u omisiones hacen fallar el consolidado sin ocultar errores. No despliega, no publica y no usa secretos ni llamadas a proveedores reales.
 
 Para protección de ramas, el propietario del repositorio puede configurar en GitHub **Settings → Rules → Rulesets**: exigir Pull Requests, exigir los checks `backend-tests`, `frontend-tests` y `ci-result`, y bloquear merges con pruebas fallidas. Esta configuración es manual y no se modifica desde el código.
 

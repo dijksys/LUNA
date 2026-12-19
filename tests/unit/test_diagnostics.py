@@ -95,7 +95,7 @@ class DiagnosticsTests(unittest.TestCase):
             result = provider.diagnose_health()
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["connection"], "reachable")
-        self.assertEqual(result["authentication"], "accepted")
+        self.assertEqual(result["authentication"], "unknown")
         self.assertIsInstance(result["latency_ms"], float)
         self.assertTrue(result["checked_at"].endswith("Z"))
         request = mocked.call_args[0][0]
@@ -104,6 +104,52 @@ class DiagnosticsTests(unittest.TestCase):
         text = json.dumps(result)
         self.assertNotIn("super-secret-token", text)
         self.assertNotIn("https://api.example.com", text)
+
+    def test_provider_diagnostics_public_endpoint_without_token_is_unknown(self):
+        provider = ConfigurableHttpProvider(make_config(provider_token=""))
+        with patch(
+            "backend.modules.providers.http_adapter.urllib.request.urlopen",
+            return_value=DummyResponse(204),
+        ):
+            result = provider.diagnose_health()
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["authentication"], "unknown")
+
+    def test_provider_diagnostics_protected_declared_with_auth_is_accepted(self):
+        provider = ConfigurableHttpProvider(make_config(provider_health_auth_required=True))
+        with patch(
+            "backend.modules.providers.http_adapter.urllib.request.urlopen",
+            return_value=DummyResponse(200),
+        ):
+            result = provider.diagnose_health()
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["authentication"], "accepted")
+
+    def test_provider_diagnostics_protected_declared_without_credentials_never_accepted(self):
+        for auth_type, token in (("none", "super-secret-token"), ("bearer", "")):
+            provider = ConfigurableHttpProvider(
+                make_config(
+                    provider_health_auth_required=True,
+                    provider_auth_type=auth_type,
+                    provider_token=token,
+                )
+            )
+            with patch(
+                "backend.modules.providers.http_adapter.urllib.request.urlopen",
+                return_value=DummyResponse(200),
+            ):
+                result = provider.diagnose_health()
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["authentication"], "unknown")
+
+    def test_provider_diagnostics_403_is_rejected(self):
+        provider = ConfigurableHttpProvider(make_config())
+        error = urllib.error.HTTPError("https://api.example.com/v1/health", 403, "Forbidden", {}, io.BytesIO(b""))
+        with patch("backend.modules.providers.http_adapter.urllib.request.urlopen", side_effect=error):
+            result = provider.diagnose_health()
+        self.assertEqual(result["status"], "authentication_rejected")
+        self.assertEqual(result["authentication"], "rejected")
+        self.assertEqual(result["http_status"], 403)
 
     def test_provider_diagnostics_query_auth_not_leaked(self):
         provider = ConfigurableHttpProvider(
@@ -147,6 +193,7 @@ class DiagnosticsTests(unittest.TestCase):
             result = provider.diagnose_health()
         self.assertEqual(result["status"], "timeout")
         self.assertEqual(result["connection"], "unreachable")
+        self.assertEqual(result["authentication"], "unknown")
 
     def test_provider_diagnostics_network_error(self):
         provider = ConfigurableHttpProvider(make_config())

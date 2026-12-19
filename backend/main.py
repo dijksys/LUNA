@@ -42,6 +42,7 @@ def config_diagnostics(config: AppConfig) -> dict:
             "ruc_path": config.provider_ruc_path,
             "health_path": config.provider_health_path or None,
             "health_configured": bool(config.provider_health_path),
+            "health_auth_required": config.provider_health_auth_required,
             "authentication": {
                 "type": config.provider_auth_type,
                 "key_configured": bool(str(config.provider_auth_key or "").strip()),

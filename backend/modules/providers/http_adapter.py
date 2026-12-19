@@ -29,6 +29,7 @@ class ConfigurableHttpProvider(IdentityProvider):
         self.auth_prefix = config.provider_auth_prefix
         self.token = config.provider_token
         self.health_path = config.provider_health_path
+        self.health_auth_required = config.provider_health_auth_required
 
     def _path_for(self, tipo: str) -> str:
         return self.dni_path if tipo == "dni" else self.ruc_path
@@ -79,7 +80,9 @@ class ConfigurableHttpProvider(IdentityProvider):
             with urllib.request.urlopen(request, timeout=self.timeout) as resp:
                 http_status = resp.status
             latency = round((time.perf_counter() - started) * 1000, 2)
-            auth_state = "accepted" if self.auth_type != "none" and self.token else "unknown"
+            auth_state = "unknown"
+            if self.health_auth_required and self.auth_type != "none" and self.token:
+                auth_state = "accepted"
             return {
                 "status": "ok",
                 "provider": self.provider_name,

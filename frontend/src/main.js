@@ -44,6 +44,7 @@ const jsonEditor = createJsonEditorView({
   searchInput: document.getElementById("json-search"),
   searchCount: document.getElementById("json-search-count"),
   searchClear: document.getElementById("json-search-clear"),
+  indexNotice: document.getElementById("json-index-notice"),
 });
 
 function formatoMs(valor) {

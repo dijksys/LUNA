@@ -28,14 +28,18 @@ export async function probarProveedor() {
 
 export function interpretarDiagnostico(data) {
   const estado = data && data.status ? data.status : "unknown";
+  const autenticacion = data && data.authentication ? data.authentication : "unknown";
   const latencia = data && typeof data.latency_ms === "number" && Number.isFinite(data.latency_ms)
     ? ` · ${data.latency_ms.toFixed(2)} ms`
     : "";
 
   if (estado === "ok") {
-    return { clase: "is-ok", texto: `Conectado${latencia}` };
+    if (autenticacion === "accepted") {
+      return { clase: "is-ok", texto: `Conectado${latencia} · Credenciales verificadas` };
+    }
+    return { clase: "is-ok", texto: `Conectado${latencia} · Autenticación no verificada` };
   }
-  if (estado === "authentication_rejected") {
+  if (estado === "authentication_rejected" || autenticacion === "rejected") {
     return { clase: "is-error", texto: "Autenticación rechazada" };
   }
   if (estado === "not_found") {

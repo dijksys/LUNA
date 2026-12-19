@@ -93,8 +93,11 @@
           <span class="inline-code">GET /api/v1/diagnostics/config</span> y
           <span class="inline-code">POST /api/v1/diagnostics/provider</span>. El último usa la variable
           opcional <span class="inline-code">PROVIDER_HEALTH_PATH</span> (relativa a
-          <span class="inline-code">PROVIDER_BASE_URL</span>) y el botón
-          <span class="inline-code">Probar proveedor</span>; nunca devuelve tokens ni consulta identidades.
+          <span class="inline-code">PROVIDER_BASE_URL</span>). Un HTTP 2xx confirma conexión, no
+          autenticación: esta solo se reporta como verificada con
+          <span class="inline-code">PROVIDER_HEALTH_AUTH_REQUIRED=true</span> y credencial enviada; 401/403
+          indican rechazo. El botón <span class="inline-code">Probar proveedor</span> nunca devuelve tokens
+          ni consulta identidades.
         </p>
       </div>
     </section>

@@ -11,11 +11,16 @@ import {
   buscarCoincidencias,
   buscarEnIndice,
   construirIndice,
+  construirPathKey,
+  contarEntradasLimitado,
+  iterarEntradas,
   calcularColapsadosIniciales,
   esClaveSensible,
   enmascararDatos,
   serializarJson,
   MAX_SEARCH_MATCHES,
+  MAX_SEARCH_ENTRIES,
+  MAX_SEARCH_DEPTH,
   SEARCH_DEBOUNCE_MS,
 } from "../../frontend/src/modules/inspector/jsonEditorView.js";
 import { SEMANTIC_VALIDOS, evaluarVigencia } from "../../frontend/src/modules/inspector/resultState.js";
@@ -647,13 +652,22 @@ test("rendimiento JSON: índice iterativo y límites en estructuras grandes", ()
   const grande = { items: Array.from({ length: 10000 }, (_, i) => ({ id: i, valor: `v-${i}` })) };
   const inicio = Date.now();
   const indice = construirIndice(grande);
-  assert.ok(indice.length > 0);
-  assert.ok(indice.length <= 50000);
+  assert.equal(indice.truncated, false);
+  assert.ok(indice.entries.length > 0);
+  assert.ok(indice.entries.length <= MAX_SEARCH_ENTRIES);
+  assert.equal(indice.visited, indice.entries.length);
+  assert.equal(indice.maxEntries, MAX_SEARCH_ENTRIES);
+  assert.equal(indice.maxDepthReached, false);
+  assert.ok(indice.entries.every((entrada) => !("segments" in entrada)));
+  assert.ok(indice.entries.every((entrada) => typeof entrada.parentIndex === "number"));
   const pocos = buscarEnIndice(indice, "v-9999");
   assert.ok(pocos.count >= 1);
+  assert.equal(pocos.indexTruncated, false);
   const muchos = buscarEnIndice(construirIndice(Array.from({ length: 500 }, () => "coincide")), "coincide");
   assert.equal(muchos.count, MAX_SEARCH_MATCHES);
   assert.equal(muchos.truncated, true);
+  assert.equal(muchos.matchesTruncated, true);
+  assert.equal(muchos.indexTruncated, false);
 
   const colapsados = calcularColapsadosIniciales(grande);
   assert.equal(colapsados.has(JSON.stringify(["items"])), true);
@@ -661,11 +675,103 @@ test("rendimiento JSON: índice iterativo y límites en estructuras grandes", ()
   let profundo = { valor: 1 };
   for (let i = 0; i < 50; i += 1) profundo = { hijo: profundo };
   const indiceProfundo = construirIndice(profundo);
-  assert.ok(indiceProfundo.length > 0);
+  assert.ok(indiceProfundo.entries.length > 0);
   assert.equal(buscarEnIndice(indiceProfundo, "valor").count, 1);
   const transcurrido = Date.now() - inicio;
   assert.ok(transcurrido < 5000);
   assert.ok(SEARCH_DEBOUNCE_MS >= 150 && SEARCH_DEBOUNCE_MS <= 200);
+});
+
+test("rendimiento JSON: array enorme, truncado y primeras coincidencias", () => {
+  const enorme = Array.from({ length: 100000 }, (_, i) => `elemento-${i}`);
+  const indice = construirIndice(enorme);
+  assert.equal(indice.truncated, true);
+  assert.equal(indice.entries.length, MAX_SEARCH_ENTRIES);
+  assert.equal(indice.visited, MAX_SEARCH_ENTRIES);
+  assert.equal(indice.maxEntries, MAX_SEARCH_ENTRIES);
+  const primera = buscarEnIndice(indice, "elemento-5");
+  assert.ok(primera.count >= 1);
+  assert.equal(primera.indexTruncated, true);
+  const sinResultado = buscarEnIndice(indice, "no-existe-en-ningun-nodo");
+  assert.equal(sinResultado.count, 0);
+  assert.equal(sinResultado.indexTruncated, true);
+  assert.equal(sinResultado.matchesTruncated, false);
+});
+
+test("rendimiento JSON: objetos extensos, conteo limitado y propiedades propias", () => {
+  const extenso = {};
+  for (let i = 0; i < 10000; i += 1) extenso[`k${i}`] = i;
+  const conteo = contarEntradasLimitado(extenso, 50);
+  assert.equal(conteo.count, 50);
+  assert.equal(conteo.exact, false);
+  assert.equal(conteo.display, "50+");
+  const colapsados = calcularColapsadosIniciales(extenso);
+  assert.equal(colapsados.has("[]"), true);
+
+  const pequeño = { a: 1, b: 2 };
+  assert.deepEqual(contarEntradasLimitado(pequeño, 50), { count: 2, exact: true, display: "2" });
+  const conProto = Object.create({ heredada: "no" });
+  conProto.propia = "si";
+  assert.deepEqual([...iterarEntradas(conProto)], [["propia", "si"]]);
+  assert.deepEqual([...iterarEntradas(["x", "y"])], [[0, "x"], [1, "y"]]);
+});
+
+test("rendimiento JSON: profundidad, rutas y reconstrucción con buildJsonPath", () => {
+  let profundo = { hoja: "fin" };
+  for (let i = 0; i < MAX_SEARCH_DEPTH + 20; i += 1) profundo = { nivel: profundo };
+  const indice = construirIndice(profundo);
+  assert.equal(indice.maxDepthReached, true);
+  assert.ok(indice.entries.length > 0);
+  let nodoProfundo = profundo;
+  for (let i = 0; i < MAX_SEARCH_DEPTH - 2; i += 1) nodoProfundo = nodoProfundo.nivel;
+  assert.ok(buscarEnIndice(indice, "nivel").count >= 1);
+
+  const sample = {
+    data: { persona: { nombres: "JUAN" } },
+    telefonos: ["999111222"],
+    objeto: { "clave con espacios": 1 },
+  };
+  const indexSample = construirIndice(sample);
+  const paths = indexSample.entries.map((e) => e.pathKey);
+  assert.ok(paths.includes(JSON.stringify(["data", "persona", "nombres"])));
+  assert.ok(paths.includes(JSON.stringify(["telefonos", 0])));
+  assert.ok(paths.includes(JSON.stringify(["objeto", "clave con espacios"])));
+  assert.equal(
+    construirPathKey(construirPathKey("[]", "objeto"), "clave con espacios"),
+    JSON.stringify(["objeto", "clave con espacios"])
+  );
+
+  const objetivo = indexSample.entries.find((e) => e.pathKey === JSON.stringify(["objeto", "clave con espacios"]));
+  const segmentos = [];
+  let actual = objetivo;
+  while (actual && actual.parentIndex >= 0) {
+    segmentos.unshift(actual.segment);
+    actual = indexSample.entries[actual.parentIndex];
+  }
+  assert.deepEqual(segmentos, ["objeto", "clave con espacios"]);
+  assert.equal(buildJsonPath(segmentos), '$.objeto["clave con espacios"]');
+  assert.deepEqual(buildJsonPath(["data", "persona", "nombres"]), "$.data.persona.nombres");
+  assert.deepEqual(buildJsonPath(["telefonos", 0]), "$.telefonos[0]");
+});
+
+test("privacidad JSON: índice, búsqueda, rutas y copiado sin filtrar originales", () => {
+  const raw = {
+    persona: { dni: "61298912", nombres: "JUAN PEREZ" },
+    telefonos: ["999111222", "988777666"],
+    publico: "ABC-123",
+  };
+  const indice = construirIndice(raw);
+  assert.equal(indice.entries.find((e) => e.pathKey === JSON.stringify(["persona", "dni"])).sensitive, true);
+  assert.equal(indice.entries.find((e) => e.pathKey === JSON.stringify(["telefonos", 0])).sensitive, true);
+  assert.equal(buscarEnIndice(indice, "61298912", { privacidad: true }).count, 0);
+  assert.equal(buscarEnIndice(indice, "999111222", { privacidad: true }).count, 0);
+  assert.equal(buscarEnIndice(indice, "ABC-123", { privacidad: true }).count, 1);
+  const copia = enmascararDatos(raw);
+  assert.doesNotMatch(JSON.stringify(copia), /61298912|999111222|JUAN PEREZ/);
+  assert.match(JSON.stringify(copia), /ABC-123/);
+  assert.match(JSON.stringify(raw), /61298912/);
+  assert.match(serializarJson(raw, { privacidad: true }), /••••••/);
+  assert.equal(buildJsonPath(["persona", "dni"]), "$.persona.dni");
 });
 
 test("diagnóstico proveedor: servicio y estados", async () => {
@@ -673,8 +779,16 @@ test("diagnóstico proveedor: servicio y estados", async () => {
     clase: "is-muted",
     texto: "Sin configurar",
   });
-  assert.equal(interpretarDiagnostico({ status: "ok", latency_ms: 83.24 }).texto, "Conectado · 83.24 ms");
+  assert.equal(
+    interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "unknown" }).texto,
+    "Conectado · 83.24 ms · Autenticación no verificada"
+  );
+  assert.equal(
+    interpretarDiagnostico({ status: "ok", latency_ms: 83.24, authentication: "accepted" }).texto,
+    "Conectado · 83.24 ms · Credenciales verificadas"
+  );
   assert.equal(interpretarDiagnostico({ status: "authentication_rejected" }).texto, "Autenticación rechazada");
+  assert.equal(interpretarDiagnostico({ status: "ok", authentication: "rejected" }).texto, "Autenticación rechazada");
   assert.equal(interpretarDiagnostico({ status: "timeout" }).texto, "Timeout");
   assert.equal(interpretarDiagnostico({ status: "not_found" }).texto, "Ruta de salud no disponible");
   assert.equal(interpretarDiagnostico({ status: "connection_error" }).texto, "Error de conexión");

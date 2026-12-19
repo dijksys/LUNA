@@ -76,7 +76,28 @@ jobs:
     needs:
       - backend-tests
       - frontend-tests
-    timeout-minutes: 5
+    if: ${{ !cancelled() }}
+    timeout-minutes: 2
     steps:
-      - name: Confirm required checks passed
-        run: echo "All required CI checks passed."
+      - name: Validate required checks
+        env:
+          BACKEND_RESULT: ${{ needs.backend-tests.result }}
+          FRONTEND_RESULT: ${{ needs.frontend-tests.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Backend: ${BACKEND_RESULT}"
+          echo "Frontend: ${FRONTEND_RESULT}"
+
+          if [[ "${BACKEND_RESULT}" != "success" ]]; then
+            echo "::error::Backend tests did not succeed."
+            exit 1
+          fi
+
+          if [[ "${FRONTEND_RESULT}" != "success" ]]; then
+            echo "::error::Frontend tests did not succeed."
+            exit 1
+          fi
+
+          echo "All required CI checks passed."

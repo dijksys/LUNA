@@ -131,6 +131,23 @@ class ConfigValidationTests(unittest.TestCase):
             errors, _ = config.validate()
             self.assertTrue(any("PROVIDER_HEALTH_PATH" in e for e in errors), value)
 
+    def test_provider_health_auth_required_boolean_validation(self):
+        self.assertFalse(config_from().provider_health_auth_required)
+        self.assertFalse(config_from(PROVIDER_HEALTH_AUTH_REQUIRED="").provider_health_auth_required)
+        for value in ("true", "TRUE", "1", "yes", "on"):
+            config = config_from(PROVIDER_HEALTH_AUTH_REQUIRED=value)
+            self.assertTrue(config.provider_health_auth_required, value)
+            self.assertEqual(config.validate()[0], [])
+        for value in ("false", "FALSE", "0", "no", "off"):
+            config = config_from(PROVIDER_HEALTH_AUTH_REQUIRED=value)
+            self.assertFalse(config.provider_health_auth_required, value)
+            self.assertEqual(config.validate()[0], [])
+        for value in ("quizas", "2", "truee"):
+            config = config_from(PROVIDER_HEALTH_AUTH_REQUIRED=value)
+            self.assertFalse(config.provider_health_auth_required)
+            errors, _ = config.validate()
+            self.assertTrue(any("PROVIDER_HEALTH_AUTH_REQUIRED" in e for e in errors), value)
+
     def test_default_host_is_localhost(self):
         env = dict(BASE_ENV)
         env.pop("SERVER_HOST")

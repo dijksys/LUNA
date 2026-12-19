@@ -86,55 +86,113 @@ export function serializarJson(raw, { minificado = false, privacidad = false } =
   return minificado ? JSON.stringify(data) : JSON.stringify(data, null, 2);
 }
 
+export function* iterarEntradas(value) {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      yield [i, value[i]];
+    }
+    return;
+  }
+  for (const key in value) {
+    if (Object.prototype.hasOwnProperty.call(value, key)) {
+      yield [key, value[key]];
+    }
+  }
+}
+
+export function contarEntradasLimitado(value, limite = AUTO_COLLAPSE_THRESHOLD) {
+  if (Array.isArray(value)) {
+    return { count: value.length, exact: true, display: String(value.length) };
+  }
+  if (value === null || typeof value !== "object") {
+    return { count: 0, exact: true, display: "0" };
+  }
+  let count = 0;
+  for (const key in value) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+    count += 1;
+    if (count > limite) {
+      return { count: limite, exact: false, display: `${limite}+` };
+    }
+  }
+  return { count, exact: true, display: String(count) };
+}
+
+export function construirPathKey(parentPathKey, segment) {
+  const interior = parentPathKey.slice(1, -1);
+  const token = typeof segment === "number" ? String(segment) : JSON.stringify(String(segment));
+  return `[${interior ? `${interior},${token}` : token}]`;
+}
+
 export function construirIndice(raw) {
-  const indice = [];
-  const pila = [{
-    value: raw,
-    segments: [],
-    keyName: null,
-    isArrayItem: false,
-    maskedParent: false,
-    depth: 0,
-  }];
-  while (pila.length && indice.length < MAX_SEARCH_ENTRIES) {
-    const { value, segments, keyName, isArrayItem, maskedParent, depth } = pila.pop();
-    const keyStr = !isArrayItem && keyName !== null && keyName !== undefined ? String(keyName) : null;
-    const sensitive = maskedParent || (keyStr !== null && esClaveSensible(keyStr));
+  const indice = {
+    entries: [],
+    truncated: false,
+    visited: 0,
+    maxEntries: MAX_SEARCH_ENTRIES,
+    maxDepthReached: false,
+  };
+
+  function agregar(value, parentIndex, segment, maskedParent, esElementoArray) {
+    const parent = parentIndex >= 0 ? indice.entries[parentIndex] : null;
+    const pathKey = parent ? construirPathKey(parent.pathKey, segment) : "[]";
+    const keyName = parent !== null && !esElementoArray && typeof segment === "string" ? segment : null;
+    const sensitive = maskedParent || (keyName !== null && esClaveSensible(keyName));
     const isContainer = value !== null && typeof value === "object";
-    indice.push({
-      segments,
-      pathKey: JSON.stringify(segments),
-      keyLower: keyStr !== null ? keyStr.toLowerCase() : null,
+    const entryIndex = indice.entries.length;
+    indice.entries.push({
+      parentIndex,
+      segment,
+      pathKey,
+      keyLower: keyName !== null ? keyName.toLowerCase() : null,
       value: isContainer ? null : value,
       isContainer,
       sensitive,
     });
-    if (isContainer && depth < MAX_SEARCH_DEPTH) {
-      if (Array.isArray(value)) {
-        for (let i = value.length - 1; i >= 0; i -= 1) {
-          pila.push({
-            value: value[i],
-            segments: [...segments, i],
-            keyName: null,
-            isArrayItem: true,
-            maskedParent: sensitive,
-            depth: depth + 1,
-          });
-        }
-      } else {
-        const claves = Object.keys(value);
-        for (let i = claves.length - 1; i >= 0; i -= 1) {
-          const clave = claves[i];
-          pila.push({
-            value: value[clave],
-            segments: [...segments, clave],
-            keyName: clave,
-            isArrayItem: false,
-            maskedParent: sensitive,
-            depth: depth + 1,
-          });
-        }
+    indice.visited = indice.entries.length;
+    return entryIndex;
+  }
+
+  const raizIndex = agregar(raw, -1, null, false, false);
+  const raiz = indice.entries[raizIndex];
+  const pila = [];
+  if (raiz.isContainer) {
+    pila.push({
+      iterator: iterarEntradas(raw),
+      parentIndex: raizIndex,
+      depth: 0,
+      maskedParent: raiz.sensitive,
+      isArrayParent: Array.isArray(raw),
+    });
+  }
+
+  while (pila.length) {
+    const frame = pila[pila.length - 1];
+    const siguiente = frame.iterator.next();
+    if (siguiente.done) {
+      pila.pop();
+      continue;
+    }
+    if (indice.entries.length >= MAX_SEARCH_ENTRIES) {
+      indice.truncated = true;
+      break;
+    }
+    const [clave, valor] = siguiente.value;
+    const profundidadHijo = frame.depth + 1;
+    const hijoIndex = agregar(valor, frame.parentIndex, clave, frame.maskedParent, frame.isArrayParent);
+    const hijo = indice.entries[hijoIndex];
+    if (hijo.isContainer) {
+      if (profundidadHijo >= MAX_SEARCH_DEPTH) {
+        indice.maxDepthReached = true;
+        continue;
       }
+      pila.push({
+        iterator: iterarEntradas(valor),
+        parentIndex: hijoIndex,
+        depth: profundidadHijo,
+        maskedParent: hijo.sensitive,
+        isArrayParent: Array.isArray(valor),
+      });
     }
   }
   return indice;
@@ -142,13 +200,35 @@ export function construirIndice(raw) {
 
 export function buscarEnIndice(indice, consulta, { privacidad = false } = {}) {
   const q = String(consulta ?? "").trim().toLowerCase();
+  const entries = Array.isArray(indice) ? indice : (indice && Array.isArray(indice.entries) ? indice.entries : []);
+  const indexTruncated = !Array.isArray(indice) && Boolean(indice && indice.truncated);
+  const maxDepthReached = !Array.isArray(indice) && Boolean(indice && indice.maxDepthReached);
+  const visited = !Array.isArray(indice) && indice && typeof indice.visited === "number"
+    ? indice.visited
+    : entries.length;
+  const maxEntries = !Array.isArray(indice) && indice && typeof indice.maxEntries === "number"
+    ? indice.maxEntries
+    : MAX_SEARCH_ENTRIES;
+
   const matches = new Set();
   const ancestors = new Set();
   let count = 0;
-  let truncated = false;
-  if (!q) return { matches, ancestors, count, truncated };
+  let matchesTruncated = false;
+  const base = {
+    matches,
+    ancestors,
+    count,
+    truncated: false,
+    matchesTruncated: false,
+    indexTruncated,
+    maxDepthReached,
+    visited,
+    maxEntries,
+  };
+  if (!q) return base;
 
-  for (const entrada of indice) {
+  for (let i = 0; i < entries.length; i += 1) {
+    const entrada = entries[i];
     let coincide = entrada.keyLower !== null && entrada.keyLower.includes(q);
     if (!coincide && !entrada.isContainer) {
       const textoValor = privacidad && entrada.sensitive
@@ -160,16 +240,28 @@ export function buscarEnIndice(indice, consulta, { privacidad = false } = {}) {
     }
     if (!coincide) continue;
     if (count >= MAX_SEARCH_MATCHES) {
-      truncated = true;
+      matchesTruncated = true;
       break;
     }
     count += 1;
     matches.add(entrada.pathKey);
-    for (let i = 0; i < entrada.segments.length - 1; i += 1) {
-      ancestors.add(JSON.stringify(entrada.segments.slice(0, i + 1)));
+    let parentIndex = entrada.parentIndex;
+    while (parentIndex >= 0 && parentIndex < entries.length && entries[parentIndex]) {
+      ancestors.add(entries[parentIndex].pathKey);
+      parentIndex = entries[parentIndex].parentIndex;
     }
   }
-  return { matches, ancestors, count, truncated };
+  return {
+    matches,
+    ancestors,
+    count,
+    truncated: matchesTruncated,
+    matchesTruncated,
+    indexTruncated,
+    maxDepthReached,
+    visited,
+    maxEntries,
+  };
 }
 
 export function buscarCoincidencias(raw, consulta, opciones = {}) {
@@ -178,20 +270,37 @@ export function buscarCoincidencias(raw, consulta, opciones = {}) {
 
 export function calcularColapsadosIniciales(raw) {
   const colapsados = new Set();
-  const pila = [{ value: raw, segments: [], depth: 0 }];
+  const pila = [];
+
+  function analizar(value, pathKey, depth) {
+    if (value === null || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      if (value.length > AUTO_COLLAPSE_THRESHOLD || depth >= MAX_RENDER_DEPTH) {
+        colapsados.add(pathKey);
+        return;
+      }
+      if (value.length > 0) pila.push({ iterator: iterarEntradas(value), pathKey, depth });
+      return;
+    }
+    const conteo = contarEntradasLimitado(value, AUTO_COLLAPSE_THRESHOLD);
+    if (!conteo.exact || depth >= MAX_RENDER_DEPTH) {
+      colapsados.add(pathKey);
+      return;
+    }
+    if (conteo.count > 0) pila.push({ iterator: iterarEntradas(value), pathKey, depth });
+  }
+
+  analizar(raw, "[]", 0);
   while (pila.length) {
-    const { value, segments, depth } = pila.pop();
-    if (value === null || typeof value !== "object") continue;
-    const claves = Array.isArray(value)
-      ? value.map((_, idx) => idx)
-      : Object.keys(value);
-    if (claves.length > AUTO_COLLAPSE_THRESHOLD || depth >= MAX_RENDER_DEPTH) {
-      colapsados.add(JSON.stringify(segments));
+    const frame = pila[pila.length - 1];
+    const siguiente = frame.iterator.next();
+    if (siguiente.done) {
+      pila.pop();
       continue;
     }
-    for (let i = claves.length - 1; i >= 0; i -= 1) {
-      const clave = claves[i];
-      pila.push({ value: value[clave], segments: [...segments, clave], depth: depth + 1 });
+    const [clave, valor] = siguiente.value;
+    if (valor !== null && typeof valor === "object") {
+      analizar(valor, construirPathKey(frame.pathKey, clave), frame.depth + 1);
     }
   }
   return colapsados;
@@ -227,6 +336,10 @@ function resaltarLinea(linea) {
 function formatearBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   return `${(bytes / 1024).toFixed(2)} KB`;
+}
+
+function formatearNumero(valor) {
+  return String(valor).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
 function pathKeyOf(segments) {
@@ -290,6 +403,7 @@ export function createJsonEditorView({
   searchInput = null,
   searchCount = null,
   searchClear = null,
+  indexNotice = null,
 }) {
   let rawData = null;
   let minificado = false;
@@ -299,7 +413,7 @@ export function createJsonEditorView({
   let collapsedPaths = new Set();
   let collapsedAntesBusqueda = null;
   let expandedStrings = new Set();
-  let indiceBusqueda = [];
+  let indiceBusqueda = null;
   let privacidadActiva = false;
   let debounceTimer = null;
   let renderVersion = 0;
@@ -323,6 +437,20 @@ export function createJsonEditorView({
     privacyButton.setAttribute("aria-pressed", String(privacidadActiva));
     privacyButton.classList.toggle("active", privacidadActiva);
     privacyButton.textContent = privacidadActiva ? "Mostrar datos" : "Ocultar datos";
+  }
+
+  function actualizarAvisoIndice(indice) {
+    if (!indexNotice) return;
+    if (indice && indice.truncated) {
+      indexNotice.textContent = `Índice parcial · ${formatearNumero(indice.visited)} nodos analizados`;
+      indexNotice.classList.remove("hidden");
+    } else if (indice && indice.maxDepthReached) {
+      indexNotice.textContent = "Índice limitado por profundidad máxima";
+      indexNotice.classList.remove("hidden");
+    } else {
+      indexNotice.textContent = "";
+      indexNotice.classList.add("hidden");
+    }
   }
 
   function cancelarRenderPendiente() {
@@ -462,9 +590,16 @@ export function createJsonEditorView({
     if (query && searchInfo.count === 0) {
       const vacio = document.createElement("div");
       vacio.className = "editor-empty";
-      vacio.textContent = `Sin coincidencias para "${query}".`;
+      if (searchInfo.indexTruncated) {
+        vacio.textContent = "La búsqueda no encontró coincidencias en los nodos indexados (índice parcial).";
+        if (searchCount) {
+          searchCount.textContent = `0 coincidencias · índice parcial (${formatearNumero(searchInfo.visited)} nodos)`;
+        }
+      } else {
+        vacio.textContent = `Sin coincidencias para "${query}".`;
+        if (searchCount) searchCount.textContent = "0 coincidencias";
+      }
       body.replaceChildren(vacio);
-      if (searchCount) searchCount.textContent = "0 coincidencias";
       actualizarMeta();
       return;
     }
@@ -473,7 +608,8 @@ export function createJsonEditorView({
       for (const pathKey of searchInfo.ancestors) collapsedPaths.delete(pathKey);
       const plural = searchInfo.count === 1 ? "coincidencia" : "coincidencias";
       if (searchCount) {
-        searchCount.textContent = `${searchInfo.count}${searchInfo.truncated ? "+" : ""} ${plural}`;
+        const sufijo = searchInfo.indexTruncated ? " · índice parcial" : "";
+        searchCount.textContent = `${searchInfo.count}${searchInfo.matchesTruncated ? "+" : ""} ${plural}${sufijo}`;
       }
     } else if (searchCount) {
       searchCount.textContent = "";
@@ -519,10 +655,10 @@ export function createJsonEditorView({
 
       if (esObjeto) {
         const esArray = Array.isArray(value);
-        const entradas = esArray
-          ? value.map((item, idx) => [idx, item])
-          : Object.entries(value);
-        const vacio = entradas.length === 0;
+        const conteo = esArray
+          ? { count: value.length, exact: true, display: String(value.length) }
+          : contarEntradasLimitado(value, AUTO_COLLAPSE_THRESHOLD);
+        const vacio = conteo.count === 0;
         const limiteProfundidad = depth >= MAX_RENDER_DEPTH;
         const estaColapsado = !vacio && (collapsedPaths.has(pathKey) || limiteProfundidad);
 
@@ -548,13 +684,13 @@ export function createJsonEditorView({
           nodes.push(toggle);
         }
         nodes.push(...keyPrefixNodes());
-        nodes.push(textoSimple(esArray ? `[${entradas.length}]` : `{${entradas.length}}`, "json-punct"));
+        nodes.push(textoSimple(esArray ? `[${conteo.display}]` : `{${conteo.display}}`, "json-punct"));
         if (limiteProfundidad) nodes.push(textoSimple(" · límite de profundidad", "json-count"));
         nodes.push(crearBotonRuta(segments));
         if (!addLine(nodes)) return;
 
         if (!vacio && !estaColapsado) {
-          for (const [clave, hijo] of entradas) {
+          for (const [clave, hijo] of iterarEntradas(value)) {
             renderNode(hijo, [...segments, clave], depth + 1, clave, esArray, info, sensible);
             if (truncado || lineas.length >= MAX_RENDER_NODES) break;
           }
@@ -636,6 +772,7 @@ export function createJsonEditorView({
     collapsedAntesBusqueda = null;
     expandedStrings = new Set();
     indiceBusqueda = construirIndice(rawData);
+    actualizarAvisoIndice(indiceBusqueda);
     clearTimeout(timerCopia);
     clearTimeout(debounceTimer);
     debounceTimer = null;
@@ -669,8 +806,9 @@ export function createJsonEditorView({
     collapsedPaths = new Set();
     collapsedAntesBusqueda = null;
     expandedStrings = new Set();
-    indiceBusqueda = [];
+    indiceBusqueda = null;
     privacidadActiva = false;
+    actualizarAvisoIndice(null);
     clearTimeout(timerCopia);
     clearTimeout(debounceTimer);
     debounceTimer = null;
