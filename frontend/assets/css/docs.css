@@ -264,8 +264,8 @@
   justify-content: flex-end;
   min-width: 2.75rem;
   padding: 0 0.7rem;
-  background: #f8fafc;
-  border-right: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
 }
 .mac-code-text .code-content {
   display: block;
